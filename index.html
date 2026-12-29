@@ -125,7 +125,9 @@ try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const N={do:['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'],abc:['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B']};
 const pc=m=>N[S.names][((m%12)+12)%12],nn=m=>pc(m)+(Math.floor(m/12)-1);
-const hz=m=>440*2**((m-69)/12),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),now=()=>performance.now()/1000;
+const hz=m=>440*2**((m-69)/12),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),now=()=>(paused||performance.now())/1000-lost;
+// Reloj de la app: no avanza mientras está en pausa
+let paused=0,lost=0,back;
 const black=m=>[1,3,6,8,10].includes(m%12);
 
 /* ---------- Contenido ---------- */
@@ -201,9 +203,9 @@ const col=c=>Math.abs(c)<=25?'#2fe0b5':c<0?'#6fb7ff':'#ff8a5c';
 /* ---------- Ciclo principal ---------- */
 let act=null; // actividad en curso: {frame(), end()}
 let lastT=now();
-function loop(){const t=now(),dt=Math.min(.1,t-lastT);lastT=t;try{if(micOn)listen();if(act)act.frame(dt);else if(micOn)dial();
+function loop(){const t=now(),dt=Math.min(.1,t-lastT);lastT=t;try{if(paused){requestAnimationFrame(loop);return}if(micOn)listen();if(act)act.frame(dt);else if(micOn)dial();
  $('tongue').style.transform=`translateY(${-Math.min(26,cur.rms*260)}%)`;if(!$('learn').hidden&&!$('roll').hidden)draw()}catch(e){console.error(e)}requestAnimationFrame(loop)}
-function stopAct(){const a=act;act=null;hush();if(a&&a.end)a.end();micOff();dial();ui()}
+function stopAct(){const a=act;act=null;if(paused){clearTimeout(back);lost+=(performance.now()-paused)/1000;paused=0;if(ctx)ctx.resume()}hush();if(a&&a.end)a.end();micOff();dial();ui()}
 const say=t=>{if($('status').textContent!=t)$('status').textContent=t};
 
 /* ---------- Rango ---------- */
@@ -227,7 +229,7 @@ $('rstart').onclick=async()=>{if(act)return;if(!await mic())return;
  const next=()=>{ok=tgt;if(step==1||tgt+dir*1<LO||tgt+dir*1>HI)return turn();tgt=clamp(tgt+dir*step,LO,HI);ask()};
  $('ragain').onclick=()=>{if(tgt)ask()};$('rno').onclick=()=>{if(!tgt)return;if(step==2&&Math.abs(tgt-ok)==2){step=1;tgt=ok+dir;ask()}else turn()};
  $('rstop').onclick=stopAct;
- act={frame(dt){if(ph=='find'){dial();if(cur.on){smp.push([now(),cur.midi]);smp=smp.filter(x=>x[0]>now()-1);const v=smp.map(x=>x[1]);if(now()-smp[0][0]>.85&&Math.max(...v)-Math.min(...v)<1.4){v.sort((a,b)=>a-b);comfy=clamp(Math.round(v[v.length>>1]),LO+2,HI-2);ok=comfy;tgt=comfy-2;ph='go';$('rno').disabled=$('ragain').disabled=false;ask()}}else smp=[];return}
+ act={back(){if(ph=='find')smp=[];else ask()},frame(dt){if(ph=='find'){dial();if(cur.on){smp.push([now(),cur.midi]);smp=smp.filter(x=>x[0]>now()-1);const v=smp.map(x=>x[1]);if(now()-smp[0][0]>.85&&Math.max(...v)-Math.min(...v)<1.4){v.sort((a,b)=>a-b);comfy=clamp(Math.round(v[v.length>>1]),LO+2,HI-2);ok=comfy;tgt=comfy-2;ph='go';$('rno').disabled=$('ragain').disabled=false;ask()}}else smp=[];return}
   if(now()<wait){hist=[];return}dial(tgt,true);if(cur.on&&Math.abs(cur.midi-tgt)<.6){hold+=dt;if(hold>.55)next()}else hold=Math.max(0,hold-dt*.5)},
   end(){delete S._l;$('rtest').hidden=true;$('rstart').hidden=false;$('rstart').textContent='Repetir el test';lit(-1)}}};
 
@@ -276,7 +278,7 @@ async function step(){if(!await mic())return;reset();mode='step';let i=-1,wait=0
  const next=()=>{if(++i>=notes.length)return finish();held=sum=c=k=0;pos=notes[i].t;need=clamp(notes[i].d*.45,.45,2);act.t=notes[i].m;ref()};
  const close=()=>{const n=notes[i];n.r=k>0;n.s=k?sum/k:0;n.c=k?c/k:null;next()};
  $('brepeat').onclick=ref;$('bskip').onclick=()=>{notes[i].r=false;notes[i].s=0;notes[i].c=null;next()};
- act={t:null,frame(dt){const n=notes[i];if(now()<wait){hist=[];cur.on=false;dial();return}dial(n.m);if(!cur.on){say(`Ahora cantala: ${nn(n.m)}`);if(now()>tries)ref();return}
+ act={t:null,back(){ref()},frame(dt){const n=notes[i];if(now()<wait){hist=[];cur.on=false;dial();return}dial(n.m);if(!cur.on){say(`Ahora cantala: ${nn(n.m)}`);if(now()>tries)ref();return}
   const m=fold(cur.midi,n.m),e=(m-n.m)*100;if(Math.abs(e)<250){sum+=pts(e);c+=e;k++}
   if(Math.abs(e)<=40){tries=now()+7;held+=dt;pos=n.t+n.d*Math.min(1,held/need);trace.push({t:pos,m,c:e});say('Eso, sostenela…');if(held>=need)close()}else{say(verdict(e));if(now()>tries)ref()}}};
  next();ui()}
@@ -287,7 +289,7 @@ async function timed(sing){if(sing){if(!await mic())return}else audio();reset();
  if(guide)for(const n of notes)tone(n.m,T0+n.t*b,n.d*b*.96,sing?.14:.32,n.to);
  for(const n of notes){n.sum=0;n.k=0;n.cs=0;n.f=0}
  const lag=sing?.06+(ctx.outputLatency||.03):0;
- act={t:notes[0].m,frame(){const raw=(ctx.currentTime-T0)/b;pos=raw-lag/b;if(raw<0){say(sing?`Entrás en ${Math.min(4,Math.ceil(-raw))}…`:'Escuchá…')}else say(sing?'¡Cantá!':'Escuchando…');
+ act={t:notes[0].m,beat:1,frame(){const raw=(ctx.currentTime-T0)/b;pos=raw-lag/b;if(raw<0){say(sing?`Entrás en ${Math.min(4,Math.ceil(-raw))}…`:'Escuchá…')}else say(sing?'¡Cantá!':'Escuchando…');
   const n=notes.find(n=>pos>=n.t&&pos<n.t+n.d);if(n)this.t=n.to==null?n.m:n.m+(n.to-n.m)*(pos-n.t)/n.d;
   if(sing){dial(this.t);if(n&&pos*b-n.t*b>.1){n.f++;if(cur.on){const m=fold(cur.midi,this.t),e=(m-this.t)*100;trace.push({t:pos,m,c:e});n.k++;n.sum+=pts(e);n.cs+=clamp(e,-200,200)}}}
   if(pos>total+.4){if(!sing){stopAct();reset();say('Ahora te toca a vos.');return}for(const n of notes){n.r=n.k>2;n.s=n.f?Math.min(1,n.sum/(n.f*.85)):0;n.c=n.k?n.cs/n.k:null}finish()}}};ui()}
@@ -306,7 +308,15 @@ $('names').value=S.names;$('names').onchange=e=>{S.names=e.target.value;save();r
 
 function route(){stopAct();const h=location.hash.slice(1);tab=TABS[h]?h:'rango';for(const a of document.querySelectorAll('nav a'))a.hash.slice(1)==tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
  $('rango').hidden=tab!='rango';$('learn').hidden=tab=='rango';if(tab=='rango'){it=null;rangeUI()}else{$('ltitle').textContent=TABS[tab].t;$('lsub').textContent=TABS[tab].s+(S.tested?'':' Todavía no hiciste el test de rango: el tono es de ejemplo.');const l=TABS[tab].l;pick(l.find(x=>S.best[x.id]==null)||l[0])}scrollTo(0,0)}
-addEventListener('hashchange',route);document.addEventListener('visibilitychange',()=>{if(document.hidden&&act)stopAct()});
+addEventListener('hashchange',route);
+// Al cambiar de pestaña: pausa (micrófono en silencio y audio congelado); al volver, sigue donde estaba
+const mute=on=>stream&&stream.getTracks().forEach(t=>t.enabled=!on);
+const resume=()=>{lost+=(performance.now()-paused)/1000;paused=0;mute(false);hist=[];if(ctx)ctx.resume();if(act&&act.back)act.back()};
+document.addEventListener('visibilitychange',()=>{clearTimeout(back);
+ if(document.hidden){if(act&&!paused){paused=performance.now();mute(true);if(ctx)ctx.suspend()}}
+ else if(paused){if(act&&act.beat){say('Seguimos en 2 segundos, preparate…');back=setTimeout(resume,2000)}else resume()}});
+addEventListener('pointerdown',()=>{if(act&&!paused&&ctx&&ctx.state!='running')ctx.resume()});
+
 route();loop();
 }
 </script>

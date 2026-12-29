@@ -78,7 +78,6 @@ nav a[aria-current]{background:var(--btn);color:var(--btnink)}
 #list button{border:0;border-radius:16px;text-align:left;padding:10px 14px;display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--soft)}
 #list button[aria-current]{background:var(--btn);color:var(--btnink)}#list small{font-size:14px;white-space:nowrap}
 #info{background:var(--card);border-radius:24px;padding:20px;margin-top:16px}#info ul{margin:.4em 0 0;padding-left:20px}
-#lyr textarea{width:100%;min-height:190px;font:16px/1.5 Figtree,sans-serif;padding:12px;border-radius:14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);resize:vertical}#lyrsyl{overflow-wrap:anywhere}
 #stage{background:#1b1030;color:#fff3d0;border-radius:24px;padding:14px;border:2px solid #45306f}
 #stage button{border-color:#fff3d0;color:#fff3d0}#stage button.go{background:#ffd23f;border-color:#ffd23f;color:#1b1030}
 #roll{display:block;width:100%;height:clamp(230px,40vh,340px);margin:10px 0}
@@ -126,7 +125,7 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 <script>
 {
 const $=i=>document.getElementById(i),KEY='afina-v1';
-let S={low:50,high:69,tested:false,names:'do',phones:false,rec:false,vol:100,gvol:100,lyr:{},best:{}};
+let S={low:50,high:69,tested:false,names:'do',phones:false,rec:false,vol:100,gvol:100,best:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const N={do:['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'],abc:['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B']};
@@ -161,27 +160,10 @@ const joy='4:1:que 4:1:la 5:1:no 7:1:che 7:1:se_ha 5:1:ce 4:1:cor 2:1:ta 0:1:si 
 const SONGS=[
 sng('martin','Frère Jacques (Martinillo)',96,'0:1:Frè 2:1:re 4:1:Jac 0:1:ques 0:1:Frè 2:1:re 4:1:Jac 0:1:ques 4:1:dor 5:1:mez 7:2:vous 4:1:dor 5:1:mez 7:2:vous 7:.5:son 9:.5:nez 7:.5:les 5:.5:ma 4:1:ti 0:1:nes 7:.5:son 9:.5:nez 7:.5:les 5:.5:ma 4:1:ti 0:1:nes 0:1:din -5:1:dan 0:2:don 0:1:din -5:1:dan 0:2:don','Tradicional francesa. Frases cortas que se repiten: la segunda vez es tu revancha.'),
 sng('alegria','Himno a la alegría',100,'4:1:Can 4:1:ta 5:1:con 7:1:la 7:1:voz 5:1:a 4:1:bier 2:1:ta 0:1:can 0:1:ta 2:1:cuan 4:1:do 4:1.5:sal 2:.5:ga_el 2:2:sol '+joy+' 2:1:Res 2:1:pi 4:1:rá 0:1:pro 2:1:fun 4:.5:do_y 5:.5 4:1:len 0:1:to 2:1:y 4:.5:sol 5:.5 4:1:tá 2:1:la 0:1:voz 2:1:al -5:2:fin '+joy,'Melodía de Beethoven con letra nueva hecha para esta app. Casi todo se mueve por pasos: muy buena para afinar.'),
-sng('estrella','Estrellita',92,'0:1:Luz 0:1:que 7:1:bri 7:1:llas 9:1:en 9:1:el 7:2:mar 5:1:ven 5:1:con 4:1:mi 4:1:go_a 2:1:ca 2:1:mi 0:2:nar 7:1:des 7:1:de_el 5:1:cie 5:1:lo 4:1:ves 4:1:pa 2:2:sar 7:1:las 7:1:ga 5:1:vio 5:1:tas 4:1:y_el 4:1:pal 2:2:mar 0:1:Luz 0:1:que 7:1:bri 7:1:llas 9:1:en 9:1:el 7:2:mar 5:1:ven 5:1:con 4:1:mi 4:1:go_a 2:1:ca 2:1:mi 0:2:nar','La melodía tradicional de «Estrellita», con letra nueva; si preferís otra, tocá «Editar letra». Arranca con un salto de quinta: practicalo en «Saltos».'),
+sng('estrella','Estrellita',92,'0:1:Luz 0:1:que 7:1:bri 7:1:llas 9:1:en 9:1:el 7:2:mar 5:1:ven 5:1:con 4:1:mi 4:1:go_a 2:1:ca 2:1:mi 0:2:nar 7:1:des 7:1:de_el 5:1:cie 5:1:lo 4:1:ves 4:1:pa 2:2:sar 7:1:las 7:1:ga 5:1:vio 5:1:tas 4:1:y_el 4:1:pal 2:2:mar 0:1:Luz 0:1:que 7:1:bri 7:1:llas 9:1:en 9:1:el 7:2:mar 5:1:ven 5:1:con 4:1:mi 4:1:go_a 2:1:ca 2:1:mi 0:2:nar','La melodía tradicional de «Estrellita», con letra nueva. Arranca con un salto de quinta: practicalo en «Saltos».'),
 sng('jingle','Jingle Bells',112,'4:1:Jin 4:1:gle 4:2:bells 4:1:jin 4:1:gle 4:2:bells 4:1:jin 7:1:gle 0:1.5:all 2:.5:the 4:4:way 5:1:Oh 5:1:what 5:1.5:fun 5:.5:it 5:1:is 4:1:to 4:1:ride 4:.5:in 4:.5:a 4:1:one 2:1:horse 2:1:o 4:1:pen 2:2:sleigh 7:2:hey 4:1:Jin 4:1:gle 4:2:bells 4:1:jin 4:1:gle 4:2:bells 4:1:jin 7:1:gle 0:1.5:all 2:.5:the 4:4:way 5:1:Oh 5:1:what 5:1.5:fun 5:.5:it 5:1:is 4:1:to 4:1:ride 4:.5:in 4:.5:a 7:1:one 7:1:horse 5:1:o 2:1:pen 0:4:sleigh','Estribillo de J. Pierpont (1857). Muchas notas repetidas: que no se caigan.'),
 sng('amazing','Amazing Grace',88,'-5:1:A 0:2:ma 4:.5:zing 0:.5 4:2:grace 2:1:how 0:2:sweet -3:1:the -5:2:sound -5:1:that 0:2:saved 4:.5:a 0:.5 4:2:wretch 2:1:like 7:5:me 4:1:I 7:2:once 4:.5:was 0:.5 4:2:lost 2:1:but 0:2:now -3:1:am -5:2:found -5:1:was 0:2:blind 4:.5:but 0:.5 4:2:now 2:1:I 0:4:see','Letra de John Newton (1779). Frases largas: planeá dónde respirar.'),
 sng('noche','Noche de paz',92,'7:1.5:No 9:.5:che 7:1:de 4:3:paz 7:1.5:no 9:.5:che 7:1:de_a 4:3:mor 14:2:to 14:1:do 11:2:duer 11:1:me_en 12:2:de 12:1:rre 7:3:dor 9:1:En 9:1:tre 9:1:los 12:1.5:as 11:.5:tros 9:1:que_es 7:1.5:par 9:.5:cen 7:1:su 4:3:luz 9:1:be 9:1:lla_a 9:1:nun 12:1.5:cian 11:.5:do_al 9:1:ni 7:1.5:ñi 9:.5:to 7:1:Je 4:3:sús 14:2:bri 14:1:lla 17:1.5:la_es 14:.5:tre 11:1:lla 12:3:de 16:3:paz 12:1:bri 7:1:lla 4:1:la_es 7:1.5:tre 5:.5:lla 2:1:de 0:4:paz','Gruber (1818), versión en español de Federico Fliedner. La más exigente: abarca una octava y media.')];
-SONGS.find(x=>x.id=='estrella').loop=14; // al repetir, vuelve a la parte B para terminar siempre en la tónica
-// Separa una palabra en español en sílabas
-function syl(w){const L=w.toLowerCase(),V=/[aeiouáéíóúü]/,n=[];
- const isV=i=>{const c=L[i];if(c=='y')return i==L.length-1;if(!c||!V.test(c))return false;return!(c=='u'&&(L[i-1]=='q'||L[i-1]=='g'&&/[eiéí]/.test(L[i+1]||'')))};
- for(let i=0;i<L.length;i++)if(isV(i)){const q=n[n.length-1],st=c=>/[aeoáéóíú]/.test(c);if(q&&q[1]==i-1&&!(st(L[i-1])&&st(L[i])))q[1]=i;else n.push([i,i])}
- if(n.length<2)return[w];const cut=[0];
- for(let k=1;k<n.length;k++){const a=n[k-1][1]+1,b=n[k][0],c=L.slice(a,b).replace(/qu$/,'q').replace(/gu$/,'g'),two=/([pbtdcgfk]r|[pbcgf]l|ll|rr|ch)$/.test(c),on=c.length<2?c.length:two?2:1;cut.push(a+c.length-on)}
- return cut.map((c,i)=>w.slice(c,cut[i+1]))}
-// Texto -> sílabas para cantar. «-» separa, «_» une y «/» evita unir dos palabras
-function lyrics(t){const out=[];for(const line of t.split(/\n+/)){let prev=null;
- for(const tok of line.replace(/[«»"“”¿?¡!.,;:()…]/g,' ').replace(/\//g,' / ').trim().split(/\s+/).filter(Boolean)){if(tok=='/'){prev=null;continue}
-  const p=(tok.includes('-')?tok.split('-').filter(Boolean):tok.includes('_')?[tok]:syl(tok)).map(x=>x.replace(/_/g,' '));if(!p.length)continue;
-  if(prev!=null&&/[aeiouáéíóúy]$/i.test(prev)&&/^(h?[aeiouáéíóú]|y$)/i.test(p[0])){out[out.length-1]+=' '+p.shift();prev=p.length?p[p.length-1]:null}else prev=p[p.length-1];
-  out.push(...p)}}return out}
-// Notas del ejercicio, con la letra propia si la hay; si sobran sílabas, la melodía se repite
-function seq(x){const w=x.song&&S.lyr[x.id]?lyrics(S.lyr[x.id]):null;if(!w||!w.length)return x.n;const o=[];let i=0,j=0;
- for(;;){if(j==x.n.length){if(i>=w.length||o.length>600)break;j=x.loop||0}const n=x.n[j++];if(i>=w.length&&o.length>=x.n.length&&n[2])break;o.push([n[0],n[1],n[2]?w[i++]||'':'',n[3]])}return o}
 const TABS={basicos:{t:'Los básicos',s:'Aire, oído y control. Unos minutos por lección.',l:BASICS},escalas:{t:'Escalas',s:'Cuando una te salga por arriba de 80%, subila medio tono.',l:SCALES},canciones:{t:'Canciones',s:'De la más fácil a la más difícil, en tu tono.',l:SONGS}};
 
 /* ---------- Audio ---------- */
@@ -279,9 +261,9 @@ function playTake(){if(!take||act)return;audio();const k=take,was=shift;if(k.shi
 /* ---------- Escenario ---------- */
 let tab='rango',it=null,shift=0,notes=[],total=0,pos=0,trace=[],mode='';
 const beat=()=>60/((it.bpm||72)*$('speed').value/100);
-function build(){if(!it||!it.n){notes=[];return}const sq=seq(it),v=sq.flatMap(x=>x[0]==null?[]:[x[0],x[3]??x[0]]),a=Math.min(...v),b=Math.max(...v),mid=S.low+(S.high-S.low)*.47;
+function build(){if(!it||!it.n){notes=[];return}const v=it.n.flatMap(x=>x[0]==null?[]:[x[0],x[3]??x[0]]),a=Math.min(...v),b=Math.max(...v),mid=S.low+(S.high-S.low)*.47;
  let r=Math.round(mid-(a+b)/2);if(r+b>S.high)r=S.high-b;if(r+a<S.low)r=S.low-a;r+=shift;let t=0;notes=[];
- for(const x of sq){if(x[0]!=null)notes.push({m:r+x[0],to:x[3]==null?null:r+x[3],t,d:x[1],l:x[2]});t+=x[1]}total=t;it.root=r;it.lo=r+a;it.hi=r+b;
+ for(const x of it.n){if(x[0]!=null)notes.push({m:r+x[0],to:x[3]==null?null:r+x[3],t,d:x[1],l:x[2]});t+=x[1]}total=t;it.root=r;it.lo=r+a;it.hi=r+b;
  const over=it.lo<S.low||it.hi>S.high;$('skey').textContent=`${it.song||it.scale?'Tono: '+pc(r)+' · ':''}${nn(it.lo)} a ${nn(it.hi)}${over?' (se sale de tu rango)':''}`}
 const C=$('roll'),g=C.getContext('2d');
 function draw(){const W=C.clientWidth,H=C.clientHeight,dp=Math.min(2,devicePixelRatio||1);if(!W||!notes.length)return;if(C.width!=Math.round(W*dp)||C.height!=Math.round(H*dp)){C.width=Math.round(W*dp);C.height=Math.round(H*dp)}g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);
@@ -303,11 +285,7 @@ function reset(){pos=0;trace=[];mode='';$('result').hidden=true;for(const n of n
 function pick(x){stopAct();dropTake();it=x;shift=0;reset();build();$('stitle').textContent=x.t;if(x.kind)$('skey').textContent=x.kind=='hiss'&&S.best[x.id]?`Récord: ${fmt(S.best[x.id])} s`:'';
  $('ball').textContent=x.kind=='breath'?'Listo para respirar':'0,0 s';$('ball').style.transform='scale(.7)';
  say(x.kind?'':'Escuchá primero, o cantá nota por nota: avanza cuando afinás.');if(x.timed)say('Escuchá la sirena y después seguila con la voz.');
- $('info').innerHTML=`<h3>${x.song?'Sobre la canción':x.scale?'Qué entrena':'Cómo hacerlo'}</h3><p>${x.why}</p>`+(x.how?`<ul>${x.how.map(h=>`<li>${h}</li>`).join('')}</ul>`:x.scale?`<p>Notas: ${[...new Set(notes.slice(0,(notes.length+1)/2).map(n=>pc(n.m)))].join(', ')}</p>`:x.song?`<div id="lyr"><button id="lyrb">Editar letra</button><div hidden><p><label for="lyrt">Pegá tu letra, un verso por línea. Queda guardada solo en este navegador.</label></p><textarea id="lyrt" spellcheck="false"></textarea><p id="lyrn" role="status"></p><p id="lyrsyl"></p><p>Si una sílaba no cae bien: <b>-</b> separa (can-ción), <b>_</b> une (de_el) y <b>/</b> evita que se unan dos palabras.</p><div class="row"><button class="go" id="lyrs">Guardar letra</button><button id="lyro">Volver a la original</button></div></div></div>`:'');
- if(x.song){const t=$('lyrt'),need=x.n.filter(n=>n[2]).length,see=()=>{const w=lyrics(t.value);$('lyrs').disabled=!w.length;$('lyrsyl').textContent=w.join(' · ');$('lyrn').textContent=w.length?`${w.length} sílabas para ${need} notas${w.length>need?': la melodía se repite hasta cubrirlas.':w.length<need?': las notas que sobran quedan sin letra.':': justo.'}`:''};
-  t.value=S.lyr[x.id]||'';t.oninput=see;see();$('lyro').hidden=!S.lyr[x.id];$('lyrb').onclick=()=>{const d=t.closest('div');d.hidden=!d.hidden;if(!d.hidden)t.focus()};
-  $('lyrs').onclick=()=>{S.lyr[x.id]=t.value;save();pick(x);say('Letra guardada. Ya podés cantarla.')};$('lyro').onclick=()=>{delete S.lyr[x.id];save();pick(x);say('Volvió la letra original.')}}
- list();ui()}
+ $('info').innerHTML=`<h3>${x.song?'Sobre la canción':x.scale?'Qué entrena':'Cómo hacerlo'}</h3><p>${x.why}</p>`+(x.how?`<ul>${x.how.map(h=>`<li>${h}</li>`).join('')}</ul>`:x.scale?`<p>Notas: ${[...new Set(notes.slice(0,(notes.length+1)/2).map(n=>pc(n.m)))].join(', ')}</p>`:'');list();ui()}
 const fmt=s=>s.toFixed(1).replace('.',',');
 function list(){const l=TABS[tab].l;$('list').innerHTML=l.map((x,i)=>`<button data-i="${i}"${x==it?' aria-current="true"':''}><span>${x.t}</span><small>${S.best[x.id]==null?'':x.kind=='hiss'?fmt(S.best[x.id])+' s':x.kind=='breath'?'Hecho':S.best[x.id]+'%'}</small></button>`).join('')}
 $('list').onclick=e=>{const b=e.target.closest('button');if(b)pick(TABS[tab].l[+b.dataset.i])};

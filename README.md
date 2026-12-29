@@ -22,10 +22,6 @@ El micrófono solo funciona con HTTPS (GitHub Pages ya lo da) o en `localhost`. 
 - **Progreso:** se guarda en el navegador (`localStorage`). El audio no se envía a ningún lado.
 - **Grabación:** opcional, en «Cantar con ritmo». Queda en la memoria de la página y se borra al volver a cantar con ritmo, cambiar de ejercicio o cerrarla.
 
-## Cambiar la letra
-
-En cada canción, **Editar letra** permite pegar una letra propia. La app la separa en sílabas y repite la melodía si hace falta. Se guarda solo en ese navegador.
-
 ## Agregar canciones
 
 En `index.html`, buscá `const SONGS`. Cada nota es `semitonos:pulsos:sílaba`, con los semitonos contados desde la tónica (Do=0, Re=2, Mi=4, Fa=5, Sol=7, La=9, Si=11). El silencio es `r:pulsos`, y `_` une dos palabras en una nota. La app elige sola el tono según el rango.

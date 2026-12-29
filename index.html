@@ -92,6 +92,7 @@ nav a[aria-current]{background:var(--btn);color:var(--btnink)}
 #opts input[type=checkbox]{width:22px;height:22px;accent-color:#ffd23f}#opts input[type=range]{width:120px;accent-color:#ffd23f}
 #opts button{width:44px;padding:0}
 #take label{flex-wrap:nowrap}#vol{width:130px;flex:0 1 130px;accent-color:#ffd23f;min-height:44px}#volv{min-width:3em;flex:none}
+.mix{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:0 18px}.mix span{min-width:3em;flex:none}
 #take{margin-top:14px;background:#2f1f52;border-radius:16px;padding:12px 16px}
 #result{margin-top:14px;background:#2f1f52;border-radius:16px;padding:16px}
 #result .pct{font:800 44px/1 Unbounded,sans-serif}
@@ -112,7 +113,8 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 <div class="row" style="margin-top:14px"><button class="go" id="bmain">Cantar nota por nota</button><button id="btime">Cantar con ritmo</button><button id="blisten">Escuchar</button><button id="brepeat" hidden>Repetir nota</button><button id="bskip" hidden>Saltar nota</button><button id="bstop" hidden>Parar</button></div>
 <div class="row" id="opts"><span class="row" style="gap:6px">Tono <button id="tdown" aria-label="Bajar medio tono">−</button><button id="tup" aria-label="Subir medio tono">+</button></span>
 <label>Velocidad <input type="range" id="speed" min="60" max="130" step="5" value="100"><span id="speedv">100%</span></label>
-<label><input type="checkbox" id="phones"> Sonar la guía mientras canto (con auriculares)</label>
+<div class="mix"><label><input type="checkbox" id="phones"> Sonar la guía mientras canto (con auriculares)</label><label id="gvl">Volumen de la guía <input type="range" id="gvol" min="0" max="200" step="5"><span id="gvolv"></span></label></div>
+<div class="mix"><label><input type="checkbox" id="mon"> Escucharme en vivo (solo con auriculares)</label><label id="mvl">Volumen en vivo <input type="range" id="mvol" min="0" max="200" step="5"><span id="mvolv"></span></label></div>
 <label id="recl"><input type="checkbox" id="rec"> Grabarme al cantar con ritmo</label></div>
 <div class="row" id="take" hidden><button class="go" id="bplay">Escuchar mi grabación</button><span id="takelen"></span><label class="row">Volumen de mi voz <input type="range" id="vol" min="0" max="200" step="5"><span id="volv"></span></label></div>
 <div id="result" hidden></div>
@@ -124,7 +126,7 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 <script>
 {
 const $=i=>document.getElementById(i),KEY='afina-v1';
-let S={low:50,high:69,tested:false,names:'do',phones:false,rec:false,vol:100,best:{}};
+let S={low:50,high:69,tested:false,names:'do',phones:false,rec:false,vol:100,gvol:100,mvol:100,best:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const N={do:['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'],abc:['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B']};
@@ -169,17 +171,22 @@ const TABS={basicos:{t:'Los básicos',s:'Aire, oído y control. Unos minutos por
 let ctx,bus,wave,an,buf,stream,micOn=false,cur={midi:0,on:false,rms:0},hist=[];
 function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();wave=ctx.createPeriodicWave(new Float32Array(8),new Float32Array([0,1,.55,.35,.2,.12,.07,.04]))}if(ctx.state!='running')ctx.resume();return ctx}
 function hush(){if(bus){const b=bus;b.gain.setTargetAtTime(0,ctx.currentTime,.02);setTimeout(()=>b.disconnect(),200);bus=null}}
-function out(){if(!bus){bus=ctx.createGain();bus.gain.value=.8;bus.connect(ctx.destination);gd=ctx.createGain();gd.gain.value=S.phones?1:0;gd.connect(bus)}return bus}
+function out(){if(!bus){bus=ctx.createGain();bus.gain.value=.8;bus.connect(ctx.destination);gd=ctx.createGain();gd.gain.value=gLevel();gd.connect(bus)}return bus}
 // Canal de la guía: se prende y apaga con la casilla, incluso en medio de un ejercicio
-let gd;const guideBus=()=>(out(),gd);
+let gd;const gLevel=()=>S.phones?S.gvol/100:0;const guideBus=()=>(out(),gd);
 function tone(m,at,dur,vol=.32,to,dest=out()){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.setPeriodicWave(wave);o.frequency.setValueAtTime(hz(m),at);if(to!=null)o.frequency.exponentialRampToValueAtTime(hz(to),at+dur);f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.025);g.gain.setTargetAtTime(vol*.65,at+.03,.25);g.gain.setTargetAtTime(0,at+Math.max(.05,dur-.06),.03);o.connect(f).connect(g).connect(dest);o.start(at);o.stop(at+dur+.2)}
 function click(at,hi){const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=hi?2400:1800;g.gain.setValueAtTime(.1,at);g.gain.exponentialRampToValueAtTime(.001,at+.035);o.connect(g).connect(out());o.start(at);o.stop(at+.05)}
+// Monitoreo en vivo: micrófono -> volumen -> limitador -> auriculares. No se recuerda entre visitas, para que no acople si volvés sin auriculares
+let src=null,mg=null,mlim=null,monOn=false;
+function monitor(){const on=monOn&&micOn&&tab!='rango'&&it&&!it.kind;
+ if(on&&!mg){mg=ctx.createGain();mg.gain.value=0;mlim=ctx.createDynamicsCompressor();mlim.threshold.value=-8;mlim.knee.value=0;mlim.ratio.value=20;mlim.attack.value=.002;src.connect(mg).connect(mlim).connect(ctx.destination)}
+ if(mg)mg.gain.setTargetAtTime(on?S.mvol/50:0,ctx.currentTime,.03)}
 async function mic(){audio();if(micOn)return true;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  an=ctx.createAnalyser();an.fftSize=ctx.sampleRate>50000?8192:4096;buf=new Float32Array(an.fftSize);ctx.createMediaStreamSource(stream).connect(an);micOn=true;
+  an=ctx.createAnalyser();an.fftSize=ctx.sampleRate>50000?8192:4096;buf=new Float32Array(an.fftSize);src=ctx.createMediaStreamSource(stream);src.connect(an);micOn=true;monitor();
   stream.getTracks()[0].onended=()=>{micOn=false;stopAct();say('El micrófono se desconectó. Volvé a empezar.')};return true}
  catch(e){const m=e&&e.name=='NotFoundError'?'No encontré ningún micrófono. Conectá uno y probá de nuevo.':'No tengo acceso al micrófono. Permitilo en el navegador y tocá de nuevo. Si no aparece el pedido, abrí la página en Chrome, Edge, Firefox o Safari.';say(m);$('rintro').textContent=m;return false}}
-function micOff(){if(stream){const t=stream.getTracks();t[0].onended=null;t.forEach(x=>x.stop())}stream=null;micOn=false;cur={midi:0,on:false,rms:0};hist=[]}
+function micOff(){if(mg){src.disconnect();mg.disconnect();mlim.disconnect();mg=mlim=null}src=null;if(stream){const t=stream.getTracks();t[0].onended=null;t.forEach(x=>x.stop())}stream=null;micOn=false;cur={midi:0,on:false,rms:0};hist=[]}
 // Detector de altura YIN: devuelve frecuencia en Hz o 0
 let diff;
 function yin(b,sr){const tm=Math.ceil(sr/62),t0=Math.floor(sr/1150),W=Math.min(b.length-tm-1,Math.round(sr*.042)),s=b.length-W-tm;
@@ -330,7 +337,9 @@ $('vol').oninput=e=>{S.vol=+e.target.value;volume();save();if(voice)voice.gain.s
 $('bstop').onclick=()=>{const p=mode=='play';stopAct();if(p)return;reset();say('Cuando quieras, de nuevo.');ui()};
 const tr=d=>{shift+=d;reset();build()};$('tup').onclick=()=>tr(1);$('tdown').onclick=()=>tr(-1);
 $('speed').oninput=()=>$('speedv').textContent=$('speed').value+'%';
-$('phones').checked=S.phones;$('phones').onchange=e=>{S.phones=e.target.checked;save();if(bus)gd.gain.setTargetAtTime(S.phones?1:0,ctx.currentTime,.03)};
+$('phones').checked=S.phones;$('phones').onchange=e=>{S.phones=e.target.checked;save();mix()};
+const mix=()=>{$('gvl').hidden=!S.phones;$('mvl').hidden=!monOn;for(const k of['gvol','mvol']){$(k).value=S[k];$(k+'v').textContent=S[k]+'%'}if(bus)gd.gain.setTargetAtTime(gLevel(),ctx.currentTime,.03);if(ctx)monitor()};
+$('gvol').oninput=$('mvol').oninput=e=>{S[e.target.id]=+e.target.value;save();mix()};$('mon').checked=false;$('mon').onchange=e=>{monOn=e.target.checked;mix()};mix();
 $('recl').hidden=!canRec;$('rec').checked=S.rec;$('rec').onchange=e=>{S.rec=e.target.checked;save()};
 $('names').value=S.names;$('names').onchange=e=>{S.names=e.target.value;save();rangeUI();if(it&&tab!='rango')build()};
 

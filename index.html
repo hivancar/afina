@@ -91,6 +91,7 @@ nav a[aria-current]{background:var(--btn);color:var(--btnink)}
 #opts{gap:8px 18px;margin-top:12px}#opts label{display:flex;gap:8px;align-items:center;min-height:44px}
 #opts input[type=checkbox]{width:22px;height:22px;accent-color:#ffd23f}#opts input[type=range]{width:120px;accent-color:#ffd23f}
 #opts button{width:44px;padding:0}
+#take{margin-top:14px;background:#2f1f52;border-radius:16px;padding:12px 16px}
 #result{margin-top:14px;background:#2f1f52;border-radius:16px;padding:16px}
 #result .pct{font:800 44px/1 Unbounded,sans-serif}
 #bars{display:flex;align-items:stretch;gap:3px;height:110px;margin-top:10px}
@@ -110,17 +111,19 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 <div class="row" style="margin-top:14px"><button class="go" id="bmain">Cantar nota por nota</button><button id="btime">Cantar con ritmo</button><button id="blisten">Escuchar</button><button id="brepeat" hidden>Repetir nota</button><button id="bskip" hidden>Saltar nota</button><button id="bstop" hidden>Parar</button></div>
 <div class="row" id="opts"><span class="row" style="gap:6px">Tono <button id="tdown" aria-label="Bajar medio tono">−</button><button id="tup" aria-label="Subir medio tono">+</button></span>
 <label>Velocidad <input type="range" id="speed" min="60" max="130" step="5" value="100"><span id="speedv">100%</span></label>
-<label><input type="checkbox" id="phones"> Sonar la guía mientras canto (con auriculares)</label></div>
+<label><input type="checkbox" id="phones"> Sonar la guía mientras canto (con auriculares)</label>
+<label id="recl"><input type="checkbox" id="rec"> Grabarme al cantar con ritmo</label></div>
+<div class="row" id="take" hidden><button class="go" id="bplay">Escuchar mi grabación</button><span id="takelen"></span></div>
 <div id="result" hidden></div>
 </div><div id="info"></div></div>
 </div></section>
 </main>
-<footer><div class="wrap"><p>El audio se analiza en tu navegador: no se graba ni se envía. Afiná no reemplaza a un profe de canto; si sentís dolor o ronquera, descansá la voz.</p></div></footer>
+<footer><div class="wrap"><p>El audio se analiza en tu navegador: no se envía a ningún lado. Solo se graba si marcás «Grabarme», y la grabación se borra al volver a cantar con ritmo, cambiar de ejercicio o cerrar la página. Afiná no reemplaza a un profe de canto; si sentís dolor o ronquera, descansá la voz.</p></div></footer>
 
 <script>
 {
 const $=i=>document.getElementById(i),KEY='afina-v1';
-let S={low:50,high:69,tested:false,names:'do',phones:false,best:{}};
+let S={low:50,high:69,tested:false,names:'do',phones:false,rec:false,best:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const N={do:['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'],abc:['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B']};
@@ -207,7 +210,7 @@ let act=null; // actividad en curso: {frame(), end()}
 let lastT=now();
 function loop(){const t=now(),dt=Math.min(.1,t-lastT);lastT=t;try{if(paused){requestAnimationFrame(loop);return}if(micOn)listen();if(act)act.frame(dt);else if(micOn)dial();
  $('tongue').style.transform=`translateY(${-Math.min(26,cur.rms*260)}%)`;if(!$('learn').hidden&&!$('roll').hidden)draw()}catch(e){console.error(e)}requestAnimationFrame(loop)}
-function stopAct(){const a=act;act=null;if(paused){clearTimeout(back);lost+=(performance.now()-paused)/1000;paused=0;if(ctx)ctx.resume()}hush();if(a&&a.end)a.end();micOff();dial();ui()}
+function stopAct(){if(rec&&rec.state!='inactive')rec.stop();const a=act;act=null;if(paused){clearTimeout(back);lost+=(performance.now()-paused)/1000;paused=0;if(ctx)ctx.resume()}hush();if(a&&a.end)a.end();micOff();dial();ui()}
 const say=t=>{if($('status').textContent!=t)$('status').textContent=t};
 
 /* ---------- Rango ---------- */
@@ -235,6 +238,24 @@ $('rstart').onclick=async()=>{if(act)return;if(!await mic())return;
   if(now()<wait){hist=[];return}dial(tgt,true);if(cur.on&&Math.abs(cur.midi-tgt)<.6){hold+=dt;if(hold>.55)next()}else hold=Math.max(0,hold-dt*.5)},
   end(){delete S._l;$('rtest').hidden=true;$('rstart').hidden=false;$('rstart').textContent='Repetir el test';lit(-1)}}};
 
+/* ---------- Grabación ---------- */
+// take: última toma {buf, off (segundos hasta el primer pulso), b (duración del pulso), shift, trace}
+let rec=null,take=null,takeId=0;
+const canRec=!!window.MediaRecorder;
+function dropTake(){takeId++;take=null;$('take').hidden=true}
+function record(T0,b,lag){const id=takeId,sh=shift,tr=trace,parts=[];let t0=ctx.currentTime;
+ try{rec=new MediaRecorder(stream)}catch(e){rec=null;return false}
+ rec.onstart=()=>t0=ctx.currentTime;rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+ rec.onstop=async()=>{try{const buf=await ctx.decodeAudioData(await new Blob(parts,{type:parts[0].type}).arrayBuffer());if(id!=takeId)return;const off=T0-t0+lag;if(buf.duration<off+1)return;
+  take={buf,off,b,shift:sh,trace:tr};$('takelen').textContent=`${Math.round(buf.duration-off)} segundos`;$('take').hidden=!!act}catch(e){if(id==takeId)say('No pude guardar la grabación en este navegador.')}};
+ rec.start();return true}
+function playTake(){if(!take||act)return;audio();const k=take,was=shift;if(k.shift!=shift){shift=k.shift;build()}trace=k.trace;mode='play';
+ const T0=ctx.currentTime+.15,src=ctx.createBufferSource(),g=ctx.createGain(),d=k.buf.getChannelData(0);let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));
+ g.gain.value=Math.min(12,.85/(pk||1));src.buffer=k.buf;src.connect(g).connect(out());src.start(T0,k.off);
+ const len=k.buf.duration-k.off;for(const n of notes)if(n.t*k.b<len)tone(n.m,T0+n.t*k.b,n.d*k.b*.96,.18,n.to,guideBus());
+ act={t:null,frame(){pos=Math.max(0,(ctx.currentTime-T0)/k.b);say('Así sonaste. Con la casilla de la guía podés compararte.');if(ctx.currentTime-T0>len)stopAct()},
+  end(){try{src.stop()}catch(e){}pos=0;mode='';if(was!=shift){shift=was;build();trace=[]}say('¿Otro intento? Tocá «Cantar con ritmo».')}};ui()}
+
 /* ---------- Escenario ---------- */
 let tab='rango',it=null,shift=0,notes=[],total=0,pos=0,trace=[],mode='';
 const beat=()=>60/((it.bpm||72)*$('speed').value/100);
@@ -256,10 +277,10 @@ function draw(){const W=C.clientWidth,H=C.clientHeight,dp=Math.min(2,devicePixel
  g.fillStyle='#fff3d0';g.fillRect(px-1,0,2,H);
  if(act&&cur.on&&act.t!=null){const m=fold(cur.midi,act.t);g.beginPath();g.arc(px,y(clamp(m,a,b)),9,0,7);g.fillStyle=col((m-act.t)*100);g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke()}
  g.restore();g.fillStyle='#1b1030';g.fillRect(0,0,L-3,H);g.font='600 13px Figtree,sans-serif';g.fillStyle='#d9c9ff';const ev=Math.max(1,Math.ceil(17/rh)),used=[...new Set(notes.map(n=>n.m))].sort((p,q)=>p-q);let last=1e9;for(const m of used)if(last-y(m)>=15||last==1e9){g.fillText(nn(m),2,y(m));last=y(m)}}
-function ui(){const run=!!act&&tab!='rango',k=it&&it.kind;$('bmain').hidden=run||(it&&it.timed==1);$('btime').hidden=run||!!k;$('btime').className=it&&it.timed?'go':'';$('blisten').hidden=run||!!k;$('bstop').hidden=!run;$('brepeat').hidden=$('bskip').hidden=!(run&&mode=='step');$('opts').hidden=!!k;$('tup').disabled=$('tdown').disabled=$('speed').disabled=run;
+function ui(){const run=!!act&&tab!='rango',k=it&&it.kind;$('bmain').hidden=run||(it&&it.timed==1);$('btime').hidden=run||!!k;$('btime').className=it&&it.timed?'go':'';$('blisten').hidden=run||!!k;$('bstop').hidden=!run;$('brepeat').hidden=$('bskip').hidden=!(run&&mode=='step');$('opts').hidden=!!k;$('take').hidden=!take||run;$('rec').disabled=run;$('tup').disabled=$('tdown').disabled=$('speed').disabled=run;
  $('bmain').textContent=k?'Empezar':'Cantar nota por nota';$('roll').hidden=!!k;$('breath').hidden=!k;document.querySelector('#stage .dialbox').hidden=!!k}
 function reset(){pos=0;trace=[];mode='';$('result').hidden=true;for(const n of notes)n.r=n.s=null}
-function pick(x){stopAct();it=x;shift=0;reset();build();$('stitle').textContent=x.t;if(x.kind)$('skey').textContent=x.kind=='hiss'&&S.best[x.id]?`Récord: ${fmt(S.best[x.id])} s`:'';
+function pick(x){stopAct();dropTake();it=x;shift=0;reset();build();$('stitle').textContent=x.t;if(x.kind)$('skey').textContent=x.kind=='hiss'&&S.best[x.id]?`Récord: ${fmt(S.best[x.id])} s`:'';
  $('ball').textContent=x.kind=='breath'?'Listo para respirar':'0,0 s';$('ball').style.transform='scale(.7)';
  say(x.kind?'':'Escuchá primero, o cantá nota por nota: avanza cuando afinás.');if(x.timed)say('Escuchá la sirena y después seguila con la voz.');
  $('info').innerHTML=`<h3>${x.song?'Sobre la canción':x.scale?'Qué entrena':'Cómo hacerlo'}</h3><p>${x.why}</p>`+(x.how?`<ul>${x.how.map(h=>`<li>${h}</li>`).join('')}</ul>`:x.scale?`<p>Notas: ${[...new Set(notes.slice(0,(notes.length+1)/2).map(n=>pc(n.m)))].join(', ')}</p>`:'');list();ui()}
@@ -286,12 +307,12 @@ async function step(){if(!await mic())return;reset();mode='step';let i=-1,wait=0
  next();ui()}
 
 // Con ritmo (o sólo escuchar)
-async function timed(sing){if(sing){if(!await mic())return}else audio();reset();mode=sing?'time':'listen';const b=beat(),lead=sing?4:1,T0=ctx.currentTime+.25+lead*b;
+async function timed(sing){if(sing){if(!await mic())return}else audio();reset();if(sing)dropTake();mode=sing?'time':'listen';const b=beat(),lead=sing?4:1,T0=ctx.currentTime+.25+lead*b;
  if(sing){tone(notes[0].m,T0-4*b,b*1.6);for(let i=0;i<4;i++)click(T0-(4-i)*b,!i);for(let i=0;i<total;i++)click(T0+i*b)}
  for(const n of notes)tone(n.m,T0+n.t*b,n.d*b*.96,.32,n.to,sing?guideBus():out());
  for(const n of notes){n.sum=0;n.k=0;n.cs=0;n.f=0}
- const lag=sing?.06+(ctx.outputLatency||.03):0;
- act={t:notes[0].m,beat:1,frame(){const raw=(ctx.currentTime-T0)/b;pos=raw-lag/b;if(raw<0){say(sing?`Entrás en ${Math.min(4,Math.ceil(-raw))}…`:'Escuchá…')}else say(sing?'¡Cantá!':'Escuchando…');
+ const lag=sing?.06+(ctx.outputLatency||.03):0,on=sing&&S.rec&&canRec&&record(T0,b,lag);
+ act={t:notes[0].m,beat:1,frame(){const raw=(ctx.currentTime-T0)/b;pos=raw-lag/b;if(raw<0){say(sing?`Entrás en ${Math.min(4,Math.ceil(-raw))}…`:'Escuchá…')}else say(sing?(on?'● Grabando. ¡Cantá!':'¡Cantá!'):'Escuchando…');
   const n=notes.find(n=>pos>=n.t&&pos<n.t+n.d);if(n)this.t=n.to==null?n.m:n.m+(n.to-n.m)*(pos-n.t)/n.d;
   if(sing){dial(this.t);if(n&&pos*b-n.t*b>.1){n.f++;if(cur.on){const m=fold(cur.midi,this.t),e=(m-this.t)*100;trace.push({t:pos,m,c:e});n.k++;n.sum+=pts(e);n.cs+=clamp(e,-200,200)}}}
   if(pos>total+.4){if(!sing){stopAct();reset();say('Ahora te toca a vos.');return}for(const n of notes){n.r=n.k>2;n.s=n.f?Math.min(1,n.sum/(n.f*.85)):0;n.c=n.k?n.cs/n.k:null}finish()}}};ui()}
@@ -302,10 +323,12 @@ async function hiss(){if(!await mic())return;const t0=now();let nz=[],th=0,st=0,
  if(t-q>.4){if(d<1){st=0;return}best(+d.toFixed(1));stopAct();$('skey').textContent=`Récord: ${fmt(S.best.sss)} s`;say(`Aguantaste ${fmt(d)} segundos. Probá de nuevo buscando que suene más parejo.`)}else say('Seguí, pareja…')}};ui()}
 
 $('bmain').onclick=()=>it.kind=='breath'?breath():it.kind=='hiss'?hiss():step();
-$('btime').onclick=()=>timed(true);$('blisten').onclick=()=>timed(false);$('bstop').onclick=()=>{stopAct();reset();say('Cuando quieras, de nuevo.');ui()};
+$('btime').onclick=()=>timed(true);$('blisten').onclick=()=>timed(false);$('bplay').onclick=playTake;
+$('bstop').onclick=()=>{const p=mode=='play';stopAct();if(p)return;reset();say('Cuando quieras, de nuevo.');ui()};
 const tr=d=>{shift+=d;reset();build()};$('tup').onclick=()=>tr(1);$('tdown').onclick=()=>tr(-1);
 $('speed').oninput=()=>$('speedv').textContent=$('speed').value+'%';
 $('phones').checked=S.phones;$('phones').onchange=e=>{S.phones=e.target.checked;save();if(bus)gd.gain.setTargetAtTime(S.phones?1:0,ctx.currentTime,.03)};
+$('recl').hidden=!canRec;$('rec').checked=S.rec;$('rec').onchange=e=>{S.rec=e.target.checked;save()};
 $('names').value=S.names;$('names').onchange=e=>{S.names=e.target.value;save();rangeUI();if(it&&tab!='rango')build()};
 
 function route(){stopAct();const h=location.hash.slice(1);tab=TABS[h]?h:'rango';for(const a of document.querySelectorAll('nav a'))a.hash.slice(1)==tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
@@ -313,9 +336,9 @@ function route(){stopAct();const h=location.hash.slice(1);tab=TABS[h]?h:'rango';
 addEventListener('hashchange',route);
 // Al cambiar de pestaña: pausa (micrófono en silencio y audio congelado); al volver, sigue donde estaba
 const mute=on=>stream&&stream.getTracks().forEach(t=>t.enabled=!on);
-const resume=()=>{lost+=(performance.now()-paused)/1000;paused=0;mute(false);hist=[];if(ctx)ctx.resume();if(act&&act.back)act.back()};
+const resume=()=>{lost+=(performance.now()-paused)/1000;paused=0;mute(false);if(rec&&rec.state=='paused')rec.resume();hist=[];if(ctx)ctx.resume();if(act&&act.back)act.back()};
 document.addEventListener('visibilitychange',()=>{clearTimeout(back);
- if(document.hidden){if(act&&!paused){paused=performance.now();mute(true);if(ctx)ctx.suspend()}}
+ if(document.hidden){if(act&&!paused){paused=performance.now();mute(true);if(rec&&rec.state=='recording')rec.pause();if(ctx)ctx.suspend()}}
  else if(paused){if(act&&act.beat){say('Seguimos en 2 segundos, preparate…');back=setTimeout(resume,2000)}else resume()}});
 addEventListener('pointerdown',()=>{if(act&&!paused&&ctx&&ctx.state!='running')ctx.resume()});
 

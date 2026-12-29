@@ -19,7 +19,8 @@ El micrófono solo funciona con HTTPS (GitHub Pages ya lo da) o en `localhost`. 
 
 - **Afinación:** algoritmo YIN sobre el audio del micrófono (Web Audio API). Verde es hasta 25 centésimas de semitono de desvío.
 - **Octavas:** en los ejercicios vale cantar la misma nota en otra octava. En el test de rango no.
-- **Progreso:** se guarda en el navegador (`localStorage`). El audio no se graba ni se envía.
+- **Progreso:** se guarda en el navegador (`localStorage`). El audio no se envía a ningún lado.
+- **Grabación:** opcional, en «Cantar con ritmo». Queda en la memoria de la página y se borra al volver a cantar con ritmo, cambiar de ejercicio o cerrarla.
 
 ## Agregar canciones
 

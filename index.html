@@ -91,6 +91,7 @@ nav a[aria-current]{background:var(--btn);color:var(--btnink)}
 #opts{gap:8px 18px;margin-top:12px}#opts label{display:flex;gap:8px;align-items:center;min-height:44px}
 #opts input[type=checkbox]{width:22px;height:22px;accent-color:#ffd23f}#opts input[type=range]{width:120px;accent-color:#ffd23f}
 #opts button{width:44px;padding:0}
+#take label{flex-wrap:nowrap}#vol{width:130px;flex:0 1 130px;accent-color:#ffd23f;min-height:44px}#volv{min-width:3em;flex:none}
 #take{margin-top:14px;background:#2f1f52;border-radius:16px;padding:12px 16px}
 #result{margin-top:14px;background:#2f1f52;border-radius:16px;padding:16px}
 #result .pct{font:800 44px/1 Unbounded,sans-serif}
@@ -113,7 +114,7 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 <label>Velocidad <input type="range" id="speed" min="60" max="130" step="5" value="100"><span id="speedv">100%</span></label>
 <label><input type="checkbox" id="phones"> Sonar la guía mientras canto (con auriculares)</label>
 <label id="recl"><input type="checkbox" id="rec"> Grabarme al cantar con ritmo</label></div>
-<div class="row" id="take" hidden><button class="go" id="bplay">Escuchar mi grabación</button><span id="takelen"></span></div>
+<div class="row" id="take" hidden><button class="go" id="bplay">Escuchar mi grabación</button><span id="takelen"></span><label class="row">Volumen de mi voz <input type="range" id="vol" min="0" max="200" step="5"><span id="volv"></span></label></div>
 <div id="result" hidden></div>
 </div><div id="info"></div></div>
 </div></section>
@@ -123,7 +124,7 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 <script>
 {
 const $=i=>document.getElementById(i),KEY='afina-v1';
-let S={low:50,high:69,tested:false,names:'do',phones:false,rec:false,best:{}};
+let S={low:50,high:69,tested:false,names:'do',phones:false,rec:false,vol:100,best:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const N={do:['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'],abc:['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B']};
@@ -240,7 +241,7 @@ $('rstart').onclick=async()=>{if(act)return;if(!await mic())return;
 
 /* ---------- Grabación ---------- */
 // take: última toma {buf, off (segundos hasta el primer pulso), b (duración del pulso), shift, trace}
-let rec=null,take=null,takeId=0;
+let rec=null,take=null,takeId=0,voice=null; // voice: ganancia de la voz mientras suena la toma
 const canRec=!!window.MediaRecorder;
 function dropTake(){takeId++;take=null;$('take').hidden=true}
 function record(T0,b,lag){const id=takeId,sh=shift,tr=trace,parts=[];let t0=ctx.currentTime;
@@ -251,10 +252,10 @@ function record(T0,b,lag){const id=takeId,sh=shift,tr=trace,parts=[];let t0=ctx.
  rec.start();return true}
 function playTake(){if(!take||act)return;audio();const k=take,was=shift;if(k.shift!=shift){shift=k.shift;build()}trace=k.trace;mode='play';
  const T0=ctx.currentTime+.15,src=ctx.createBufferSource(),g=ctx.createGain(),d=k.buf.getChannelData(0);let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));
- g.gain.value=Math.min(12,.85/(pk||1));src.buffer=k.buf;src.connect(g).connect(out());src.start(T0,k.off);
+ g.gain.value=Math.min(12,.85/(pk||1));src.buffer=k.buf;voice=ctx.createGain();voice.gain.value=S.vol/100;const lim=ctx.createDynamicsCompressor();lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;src.connect(g).connect(voice).connect(lim).connect(out());src.start(T0,k.off);
  const len=k.buf.duration-k.off;for(const n of notes)if(n.t*k.b<len)tone(n.m,T0+n.t*k.b,n.d*k.b*.96,.18,n.to,guideBus());
  act={t:null,frame(){pos=Math.max(0,(ctx.currentTime-T0)/k.b);say('Así sonaste. Con la casilla de la guía podés compararte.');if(ctx.currentTime-T0>len)stopAct()},
-  end(){try{src.stop()}catch(e){}pos=0;mode='';if(was!=shift){shift=was;build();trace=[]}say('¿Otro intento? Tocá «Cantar con ritmo».')}};ui()}
+  end(){try{src.stop()}catch(e){}voice=null;pos=0;mode='';if(was!=shift){shift=was;build();trace=[]}say('¿Otro intento? Tocá «Cantar con ritmo».')}};ui()}
 
 /* ---------- Escenario ---------- */
 let tab='rango',it=null,shift=0,notes=[],total=0,pos=0,trace=[],mode='';
@@ -277,7 +278,7 @@ function draw(){const W=C.clientWidth,H=C.clientHeight,dp=Math.min(2,devicePixel
  g.fillStyle='#fff3d0';g.fillRect(px-1,0,2,H);
  if(act&&cur.on&&act.t!=null){const m=fold(cur.midi,act.t);g.beginPath();g.arc(px,y(clamp(m,a,b)),9,0,7);g.fillStyle=col((m-act.t)*100);g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke()}
  g.restore();g.fillStyle='#1b1030';g.fillRect(0,0,L-3,H);g.font='600 13px Figtree,sans-serif';g.fillStyle='#d9c9ff';const ev=Math.max(1,Math.ceil(17/rh)),used=[...new Set(notes.map(n=>n.m))].sort((p,q)=>p-q);let last=1e9;for(const m of used)if(last-y(m)>=15||last==1e9){g.fillText(nn(m),2,y(m));last=y(m)}}
-function ui(){const run=!!act&&tab!='rango',k=it&&it.kind;$('bmain').hidden=run||(it&&it.timed==1);$('btime').hidden=run||!!k;$('btime').className=it&&it.timed?'go':'';$('blisten').hidden=run||!!k;$('bstop').hidden=!run;$('brepeat').hidden=$('bskip').hidden=!(run&&mode=='step');$('opts').hidden=!!k;$('take').hidden=!take||run;$('rec').disabled=run;$('tup').disabled=$('tdown').disabled=$('speed').disabled=run;
+function ui(){const run=!!act&&tab!='rango',k=it&&it.kind;$('bmain').hidden=run||(it&&it.timed==1);$('btime').hidden=run||!!k;$('btime').className=it&&it.timed?'go':'';$('blisten').hidden=run||!!k;$('bstop').hidden=!run;$('brepeat').hidden=$('bskip').hidden=!(run&&mode=='step');$('opts').hidden=!!k;$('take').hidden=!take||(run&&mode!='play');$('bplay').hidden=run;$('rec').disabled=run;$('tup').disabled=$('tdown').disabled=$('speed').disabled=run;
  $('bmain').textContent=k?'Empezar':'Cantar nota por nota';$('roll').hidden=!!k;$('breath').hidden=!k;document.querySelector('#stage .dialbox').hidden=!!k}
 function reset(){pos=0;trace=[];mode='';$('result').hidden=true;for(const n of notes)n.r=n.s=null}
 function pick(x){stopAct();dropTake();it=x;shift=0;reset();build();$('stitle').textContent=x.t;if(x.kind)$('skey').textContent=x.kind=='hiss'&&S.best[x.id]?`Récord: ${fmt(S.best[x.id])} s`:'';
@@ -324,6 +325,8 @@ async function hiss(){if(!await mic())return;const t0=now();let nz=[],th=0,st=0,
 
 $('bmain').onclick=()=>it.kind=='breath'?breath():it.kind=='hiss'?hiss():step();
 $('btime').onclick=()=>timed(true);$('blisten').onclick=()=>timed(false);$('bplay').onclick=playTake;
+const volume=()=>$('volv').textContent=S.vol+'%';$('vol').value=S.vol;volume();
+$('vol').oninput=e=>{S.vol=+e.target.value;volume();save();if(voice)voice.gain.setTargetAtTime(S.vol/100,ctx.currentTime,.02)};
 $('bstop').onclick=()=>{const p=mode=='play';stopAct();if(p)return;reset();say('Cuando quieras, de nuevo.');ui()};
 const tr=d=>{shift+=d;reset();build()};$('tup').onclick=()=>tr(1);$('tdown').onclick=()=>tr(-1);
 $('speed').oninput=()=>$('speedv').textContent=$('speed').value+'%';

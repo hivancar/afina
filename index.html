@@ -110,7 +110,7 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 <div class="row" style="margin-top:14px"><button class="go" id="bmain">Cantar nota por nota</button><button id="btime">Cantar con ritmo</button><button id="blisten">Escuchar</button><button id="brepeat" hidden>Repetir nota</button><button id="bskip" hidden>Saltar nota</button><button id="bstop" hidden>Parar</button></div>
 <div class="row" id="opts"><span class="row" style="gap:6px">Tono <button id="tdown" aria-label="Bajar medio tono">−</button><button id="tup" aria-label="Subir medio tono">+</button></span>
 <label>Velocidad <input type="range" id="speed" min="60" max="130" step="5" value="100"><span id="speedv">100%</span></label>
-<label><input type="checkbox" id="phones"> Tengo auriculares: sonar la guía mientras canto</label></div>
+<label><input type="checkbox" id="phones"> Sonar la guía mientras canto (con auriculares)</label></div>
 <div id="result" hidden></div>
 </div><div id="info"></div></div>
 </div></section>
@@ -165,8 +165,10 @@ const TABS={basicos:{t:'Los básicos',s:'Aire, oído y control. Unos minutos por
 let ctx,bus,wave,an,buf,stream,micOn=false,cur={midi:0,on:false,rms:0},hist=[];
 function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();wave=ctx.createPeriodicWave(new Float32Array(8),new Float32Array([0,1,.55,.35,.2,.12,.07,.04]))}if(ctx.state!='running')ctx.resume();return ctx}
 function hush(){if(bus){const b=bus;b.gain.setTargetAtTime(0,ctx.currentTime,.02);setTimeout(()=>b.disconnect(),200);bus=null}}
-function out(){if(!bus){bus=ctx.createGain();bus.gain.value=.8;bus.connect(ctx.destination)}return bus}
-function tone(m,at,dur,vol=.32,to){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.setPeriodicWave(wave);o.frequency.setValueAtTime(hz(m),at);if(to!=null)o.frequency.exponentialRampToValueAtTime(hz(to),at+dur);f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.025);g.gain.setTargetAtTime(vol*.65,at+.03,.25);g.gain.setTargetAtTime(0,at+Math.max(.05,dur-.06),.03);o.connect(f).connect(g).connect(out());o.start(at);o.stop(at+dur+.2)}
+function out(){if(!bus){bus=ctx.createGain();bus.gain.value=.8;bus.connect(ctx.destination);gd=ctx.createGain();gd.gain.value=S.phones?1:0;gd.connect(bus)}return bus}
+// Canal de la guía: se prende y apaga con la casilla, incluso en medio de un ejercicio
+let gd;const guideBus=()=>(out(),gd);
+function tone(m,at,dur,vol=.32,to,dest=out()){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.setPeriodicWave(wave);o.frequency.setValueAtTime(hz(m),at);if(to!=null)o.frequency.exponentialRampToValueAtTime(hz(to),at+dur);f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.025);g.gain.setTargetAtTime(vol*.65,at+.03,.25);g.gain.setTargetAtTime(0,at+Math.max(.05,dur-.06),.03);o.connect(f).connect(g).connect(dest);o.start(at);o.stop(at+dur+.2)}
 function click(at,hi){const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=hi?2400:1800;g.gain.setValueAtTime(.1,at);g.gain.exponentialRampToValueAtTime(.001,at+.035);o.connect(g).connect(out());o.start(at);o.stop(at+.05)}
 async function mic(){audio();if(micOn)return true;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -274,7 +276,7 @@ function finish(){const ns=notes,sc=Math.round(100*ns.reduce((a,n)=>a+(n.s||0)*n
 
 // Nota por nota: avanza sólo mientras la voz está afinada
 async function step(){if(!await mic())return;reset();mode='step';let i=-1,wait=0,held=0,sum=0,c=0,k=0,tries=0,need=1;
- const ref=()=>{hush();const n=notes[i],d=Math.min(1.1,Math.max(.6,n.d*.5));tone(n.m,ctx.currentTime+.05,d);wait=now()+d+.3;tries=now()+d+7;hist=[];say(`Escuchá: ${nn(n.m)}`)};
+ const ref=()=>{hush();const n=notes[i],d=Math.min(1.1,Math.max(.6,n.d*.5));tone(n.m,ctx.currentTime+.05,d);tone(n.m,ctx.currentTime+d+.3,25,.34,null,guideBus());wait=now()+d+.3;tries=now()+d+7;hist=[];say(`Escuchá: ${nn(n.m)}`)};
  const next=()=>{if(++i>=notes.length)return finish();held=sum=c=k=0;pos=notes[i].t;need=clamp(notes[i].d*.45,.45,2);act.t=notes[i].m;ref()};
  const close=()=>{const n=notes[i];n.r=k>0;n.s=k?sum/k:0;n.c=k?c/k:null;next()};
  $('brepeat').onclick=ref;$('bskip').onclick=()=>{notes[i].r=false;notes[i].s=0;notes[i].c=null;next()};
@@ -284,9 +286,9 @@ async function step(){if(!await mic())return;reset();mode='step';let i=-1,wait=0
  next();ui()}
 
 // Con ritmo (o sólo escuchar)
-async function timed(sing){if(sing){if(!await mic())return}else audio();reset();mode=sing?'time':'listen';const b=beat(),lead=sing?4:1,T0=ctx.currentTime+.25+lead*b,guide=!sing||S.phones;
+async function timed(sing){if(sing){if(!await mic())return}else audio();reset();mode=sing?'time':'listen';const b=beat(),lead=sing?4:1,T0=ctx.currentTime+.25+lead*b;
  if(sing){tone(notes[0].m,T0-4*b,b*1.6);for(let i=0;i<4;i++)click(T0-(4-i)*b,!i);for(let i=0;i<total;i++)click(T0+i*b)}
- if(guide)for(const n of notes)tone(n.m,T0+n.t*b,n.d*b*.96,sing?.14:.32,n.to);
+ for(const n of notes)tone(n.m,T0+n.t*b,n.d*b*.96,.32,n.to,sing?guideBus():out());
  for(const n of notes){n.sum=0;n.k=0;n.cs=0;n.f=0}
  const lag=sing?.06+(ctx.outputLatency||.03):0;
  act={t:notes[0].m,beat:1,frame(){const raw=(ctx.currentTime-T0)/b;pos=raw-lag/b;if(raw<0){say(sing?`Entrás en ${Math.min(4,Math.ceil(-raw))}…`:'Escuchá…')}else say(sing?'¡Cantá!':'Escuchando…');
@@ -303,7 +305,7 @@ $('bmain').onclick=()=>it.kind=='breath'?breath():it.kind=='hiss'?hiss():step();
 $('btime').onclick=()=>timed(true);$('blisten').onclick=()=>timed(false);$('bstop').onclick=()=>{stopAct();reset();say('Cuando quieras, de nuevo.');ui()};
 const tr=d=>{shift+=d;reset();build()};$('tup').onclick=()=>tr(1);$('tdown').onclick=()=>tr(-1);
 $('speed').oninput=()=>$('speedv').textContent=$('speed').value+'%';
-$('phones').checked=S.phones;$('phones').onchange=e=>{S.phones=e.target.checked;save()};
+$('phones').checked=S.phones;$('phones').onchange=e=>{S.phones=e.target.checked;save();if(bus)gd.gain.setTargetAtTime(S.phones?1:0,ctx.currentTime,.03)};
 $('names').value=S.names;$('names').onchange=e=>{S.names=e.target.value;save();rangeUI();if(it&&tab!='rango')build()};
 
 function route(){stopAct();const h=location.hash.slice(1);tab=TABS[h]?h:'rango';for(const a of document.querySelectorAll('nav a'))a.hash.slice(1)==tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');

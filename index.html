@@ -83,7 +83,7 @@ nav a[aria-current]{background:var(--btn);color:var(--btnink)}
 #roll{display:block;width:100%;height:clamp(230px,40vh,340px);margin:10px 0}
 #status{min-height:1.6em;font-weight:600;margin:0;max-width:none}
 #breath{height:clamp(230px,40vh,340px);display:grid;place-items:center;margin:10px 0}
-#ball{width:200px;height:200px;border-radius:50%;background:#e8344a;display:grid;place-items:center;text-align:center;font:600 18px/1.2 Unbounded,sans-serif;color:#fff}
+#ball{width:200px;height:200px;border-radius:50%;background:#e8344a;display:grid;place-items:center;text-align:center;font:600 18px/1.2 Unbounded,sans-serif;color:#fff}#ball.won{background:#2fe0b5;color:#1b1030}
 .dial{margin-top:6px}.dial .big{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .dial strong{font:800 26px Unbounded,sans-serif}.dial .track{position:relative;height:26px;border-radius:13px;margin:8px 0 2px;background:linear-gradient(90deg,var(--low) 0 37.5%,var(--ok) 37.5% 62.5%,var(--high) 62.5%)}
 .dial .track i{position:absolute;top:-5px;bottom:-5px;width:8px;margin-left:-4px;border-radius:4px;background:#fff;border:2px solid #1b1030;left:50%;opacity:0}
@@ -144,7 +144,8 @@ const BASICS=[
 {id:'larga',t:'Notas largas',n:[[0,4,'a'],[null,2],[3,4,'a'],[null,2],[5,4,'a']],why:'Sostener una nota sin que se caiga es la base de la afinación. Mantené el trazo recto dentro del bloque.',how:['Abrí la boca como para dos dedos.','Al final de la nota mandá el mismo aire que al principio.','Si tiembla, cantá un poco más suave.']},
 {id:'vocales',t:'Las cinco vocales',n:[[0,2,'ma'],[0,2,'me'],[0,2,'mi'],[0,2,'mo'],[0,2,'mu']],why:'Cambiar de vocal suele mover la afinación. Cantá las cinco en la misma nota, sin que el trazo suba ni baje.',how:['La lengua descansa atrás de los dientes de abajo.','La mandíbula se mueve lo mínimo necesario.','Prestá atención a la «i» y la «u»: son las que más se escapan.']},
 {id:'sirena',t:'La sirena',timed:1,n:[[0,4,'uuu',7],[7,4,'uuu',0],[null,2],[0,4,'uuu',9],[9,4,'uuu',0]],why:'Deslizá la voz de grave a agudo y de vuelta, sin escalones. Une los registros de pecho y de cabeza.',how:['Liviana, como una ambulancia lejana.','Al subir, más fina y no más fuerte.','Si se quiebra en el medio es normal: bajá el volumen.']},
-{id:'saltos',t:'Saltos',n:[[0,1,'na'],[4,2,'na'],[0,1,'na'],[5,2,'na'],[0,1,'na'],[7,2,'na'],[0,2,'na']],why:'Vas de una nota a otra sin pasar por el medio: tercera, cuarta y quinta. Aparecen en casi todas las canciones.',how:['Pensá la nota de llegada antes de moverte.','No la busques desde abajo: caé justo.','La nota de la base siempre es la misma.']}];
+{id:'saltos',t:'Saltos',n:[[0,1,'na'],[4,2,'na'],[0,1,'na'],[5,2,'na'],[0,1,'na'],[7,2,'na'],[0,2,'na']],why:'Vas de una nota a otra sin pasar por el medio: tercera, cuarta y quinta. Aparecen en casi todas las canciones.',how:['Pensá la nota de llegada antes de moverte.','No la busques desde abajo: caé justo.','La nota de la base siempre es la misma.']},
+{id:'ciegas',t:'Afinar de oído',kind:'ear',why:'Suena una nota y la buscás solo con el oído: no vas a ver cuál es ni si estás alto o bajo. Cuando la encontrás, pasa a otra.',how:['Escuchá la nota entera antes de cantar. Si se te va, tocá «Repetir nota».','Deslizá la voz despacio hasta sentir que coincide y quedate ahí un segundo.','Vale cantarla en otra octava. El círculo se mueve con tu volumen, no con la afinación.']}];
 const sc=(id,t,u,why)=>{const d=[...u,...u.slice(0,-1).reverse()];return{id,t,n:d.map((s,i)=>[s,i==d.length-1?2:1,'']),bpm:76,why,scale:1}};
 const SCALES=[
 sc('cinco','Cinco notas',[0,2,4,5,7],'El calentamiento clásico: las primeras cinco notas de la escala mayor, ida y vuelta.'),
@@ -279,15 +280,15 @@ function draw(){const W=C.clientWidth,H=C.clientHeight,dp=Math.min(2,devicePixel
  g.fillStyle='#fff3d0';g.fillRect(px-1,0,2,H);
  if(act&&cur.on&&act.t!=null){const m=fold(cur.midi,act.t);g.beginPath();g.arc(px,y(clamp(m,a,b)),9,0,7);g.fillStyle=col((m-act.t)*100);g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke()}
  g.restore();g.fillStyle='#1b1030';g.fillRect(0,0,L-3,H);g.font='600 13px Figtree,sans-serif';g.fillStyle='#d9c9ff';const ev=Math.max(1,Math.ceil(17/rh)),used=[...new Set(notes.map(n=>n.m))].sort((p,q)=>p-q);let last=1e9;for(const m of used)if(last-y(m)>=15||last==1e9){g.fillText(nn(m),2,y(m));last=y(m)}}
-function ui(){const run=!!act&&tab!='rango',k=it&&it.kind;$('bmain').hidden=run||(it&&it.timed==1);$('btime').hidden=run||!!k;$('btime').className=it&&it.timed?'go':'';$('blisten').hidden=run||!!k;$('bstop').hidden=!run;$('brepeat').hidden=$('bskip').hidden=!(run&&mode=='step');$('opts').hidden=!!k;$('take').hidden=!take||(run&&mode!='play');$('bplay').hidden=run;$('rec').disabled=run;$('tup').disabled=$('tdown').disabled=$('speed').disabled=run;
+function ui(){const run=!!act&&tab!='rango',k=it&&it.kind;$('bmain').hidden=run||(it&&it.timed==1);$('btime').hidden=run||!!k;$('btime').className=it&&it.timed?'go':'';$('blisten').hidden=run||!!k;$('bstop').hidden=!run;$('brepeat').hidden=$('bskip').hidden=!(run&&(mode=='step'||mode=='ear'));$('opts').hidden=!!k;$('take').hidden=!take||(run&&mode!='play');$('bplay').hidden=run;$('rec').disabled=run;$('tup').disabled=$('tdown').disabled=$('speed').disabled=run;
  $('bmain').textContent=k?'Empezar':'Cantar nota por nota';$('roll').hidden=!!k;$('breath').hidden=!k;document.querySelector('#stage .dialbox').hidden=!!k}
 function reset(){pos=0;trace=[];mode='';$('result').hidden=true;for(const n of notes)n.r=n.s=null}
-function pick(x){stopAct();dropTake();it=x;shift=0;reset();build();$('stitle').textContent=x.t;if(x.kind)$('skey').textContent=x.kind=='hiss'&&S.best[x.id]?`Récord: ${fmt(S.best[x.id])} s`:'';
- $('ball').textContent=x.kind=='breath'?'Listo para respirar':'0,0 s';$('ball').style.transform='scale(.7)';
+function pick(x){stopAct();dropTake();it=x;shift=0;reset();build();$('stitle').textContent=x.t;if(x.kind)$('skey').textContent=x.kind=='hiss'&&S.best[x.id]?`Récord: ${fmt(S.best[x.id])} s`:x.kind=='ear'?earBest():'';
+ $('ball').textContent=x.kind=='breath'?'Listo para respirar':x.kind=='ear'?'¿Qué nota será?':'0,0 s';$('ball').style.transform='scale(.7)';
  say(x.kind?'':'Escuchá primero, o cantá nota por nota: avanza cuando afinás.');if(x.timed)say('Escuchá la sirena y después seguila con la voz.');
  $('info').innerHTML=`<h3>${x.song?'Sobre la canción':x.scale?'Qué entrena':'Cómo hacerlo'}</h3><p>${x.why}</p>`+(x.how?`<ul>${x.how.map(h=>`<li>${h}</li>`).join('')}</ul>`:x.scale?`<p>Notas: ${[...new Set(notes.slice(0,(notes.length+1)/2).map(n=>pc(n.m)))].join(', ')}</p>`:'');list();ui()}
 const fmt=s=>s.toFixed(1).replace('.',',');
-function list(){const l=TABS[tab].l;$('list').innerHTML=l.map((x,i)=>`<button data-i="${i}"${x==it?' aria-current="true"':''}><span>${x.t}</span><small>${S.best[x.id]==null?'':x.kind=='hiss'?fmt(S.best[x.id])+' s':x.kind=='breath'?'Hecho':S.best[x.id]+'%'}</small></button>`).join('')}
+function list(){const l=TABS[tab].l;$('list').innerHTML=l.map((x,i)=>`<button data-i="${i}"${x==it?' aria-current="true"':''}><span>${x.t}</span><small>${S.best[x.id]==null?'':x.kind=='hiss'?fmt(S.best[x.id])+' s':x.kind=='breath'?'Hecho':x.kind=='ear'?S.best[x.id]+(S.best[x.id]>1?' notas':' nota'):S.best[x.id]+'%'}</small></button>`).join('')}
 $('list').onclick=e=>{const b=e.target.closest('button');if(b)pick(TABS[tab].l[+b.dataset.i])};
 const best=v=>{S.best[it.id]=Math.max(S.best[it.id]||0,v);save();list()};
 
@@ -320,11 +321,23 @@ async function timed(sing){if(sing){if(!await mic())return}else audio();reset();
   if(pos>total+.4){if(!sing){stopAct();reset();say('Ahora te toca a vos.');return}for(const n of notes){n.r=n.k>2;n.s=n.f?Math.min(1,n.sum/(n.f*.85)):0;n.c=n.k?n.cs/n.k:null}finish()}}};ui()}
 
 function breath(){audio();const P=[['Inhalá',4],['Sostené',4],['Soltá',6]],cyc=14,t0=now();act={frame(){const t=now()-t0,n=Math.floor(t/cyc);if(n>=4){best(1);stopAct();$('ball').textContent='¡Muy bien!';say('Cuatro vueltas completas. Seguí con «Sostener el aire».');return}let u=t%cyc,i=0;while(u>=P[i][1])u-=P[i++][1];const f=u/P[i][1],s=i==0?.55+.55*f:i==1?1.1:1.1-.55*f;$('ball').style.transform=`scale(${s})`;$('ball').textContent=`${P[i][0]} ${Math.ceil(P[i][1]-u)}`;say(`Vuelta ${n+1} de 4`)}};ui()}
+// Nota misteriosa: no muestra ninguna pista, sólo avisa cuando se logró
+async function ear(){if(!await mic())return;reset();mode='ear';let n=null,ok=0,held=0,wait=0,won=0;const B=$('ball');
+ const ref=()=>{hush();tone(n,ctx.currentTime+.05,1.4);wait=now()+1.65;held=0;hist=[]};
+ const next=()=>{const w=S.high-S.low>8?2:0,c=[];for(let m=S.low+w;m<=S.high-w;m++)if(n==null||((m-n)%12&&Math.abs(m-n)<=9))c.push(m);n=c[Math.floor(Math.random()*c.length)];won=0;B.className='';ref()};
+ $('brepeat').onclick=()=>{if(!won)ref()};$('bskip').onclick=()=>{if(!won)next()};
+ act={back(){won?next():ref()},end(){B.className='';B.style.transform='scale(.7)';B.textContent=ok?`${ok} lograda${ok>1?'s':''}`:'¿Qué nota será?'},frame(dt){
+  B.style.transform=`scale(${.7+Math.min(.35,cur.rms*3)})`;
+  if(won){if(now()>won)next();return}
+  if(now()<wait){hist=[];B.textContent='Escuchá…';say('Escuchá la nota');return}
+  B.textContent='?';say(`Buscala con la voz${ok?` · ${ok} lograda${ok>1?'s':''}`:''}`);
+  if(cur.on&&Math.abs(fold(cur.midi,n)-n)<=.4){held+=dt;if(held>=.8){ok++;best(ok);$('skey').textContent=earBest();won=now()+1.3;hush();B.className='won';B.textContent='¡Esa era!';say('¡La encontraste! Va otra…')}}else held=0}};next();ui()}
+const earBest=()=>S.best.ciegas?`Récord: ${S.best.ciegas} en una sesión`:'';
 async function hiss(){if(!await mic())return;const t0=now();let nz=[],th=0,st=0,q=0;act={frame(){const t=now();if(t-t0<1.2){say('Silencio un segundo, mido el ambiente…');if(t-t0>.3)nz.push(cur.rms);return}if(!th){nz.sort((a,b)=>a-b);th=Math.max(.006,(nz[nz.length>>1]||0)*2.5)}
  const on=cur.rms>th;if(!st){say('Ahora: sssssss');if(on)st=t,q=t;return}if(on)q=t;const d=q-st;$('ball').textContent=fmt(d)+' s';$('ball').style.transform=`scale(${1.1-Math.min(.6,d/40)})`;
  if(t-q>.4){if(d<1){st=0;return}best(+d.toFixed(1));stopAct();$('skey').textContent=`Récord: ${fmt(S.best.sss)} s`;say(`Aguantaste ${fmt(d)} segundos. Probá de nuevo buscando que suene más parejo.`)}else say('Seguí, pareja…')}};ui()}
 
-$('bmain').onclick=()=>it.kind=='breath'?breath():it.kind=='hiss'?hiss():step();
+$('bmain').onclick=()=>it.kind=='breath'?breath():it.kind=='hiss'?hiss():it.kind=='ear'?ear():step();
 $('btime').onclick=()=>timed(true);$('blisten').onclick=()=>timed(false);$('bplay').onclick=playTake;
 const volume=()=>$('volv').textContent=S.vol+'%';$('vol').value=S.vol;volume();
 $('vol').oninput=e=>{S.vol=+e.target.value;volume();save();if(voice)voice.gain.setTargetAtTime(S.vol/100,ctx.currentTime,.02)};

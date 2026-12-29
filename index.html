@@ -146,7 +146,7 @@ const BASICS=[
 {id:'vocales',t:'Las cinco vocales',n:[[0,2,'ma'],[0,2,'me'],[0,2,'mi'],[0,2,'mo'],[0,2,'mu']],why:'Cambiar de vocal suele mover la afinación. Cantá las cinco en la misma nota, sin que el trazo suba ni baje.',how:['La lengua descansa atrás de los dientes de abajo.','La mandíbula se mueve lo mínimo necesario.','Prestá atención a la «i» y la «u»: son las que más se escapan.']},
 {id:'sirena',t:'La sirena',timed:1,n:[[0,4,'uuu',7],[7,4,'uuu',0],[null,2],[0,4,'uuu',9],[9,4,'uuu',0]],why:'Deslizá la voz de grave a agudo y de vuelta, sin escalones. Une los registros de pecho y de cabeza.',how:['Liviana, como una ambulancia lejana.','Al subir, más fina y no más fuerte.','Si se quiebra en el medio es normal: bajá el volumen.']},
 {id:'saltos',t:'Saltos',n:[[0,1,'na'],[4,2,'na'],[0,1,'na'],[5,2,'na'],[0,1,'na'],[7,2,'na'],[0,2,'na']],why:'Vas de una nota a otra sin pasar por el medio: tercera, cuarta y quinta. Aparecen en casi todas las canciones.',how:['Pensá la nota de llegada antes de moverte.','No la busques desde abajo: caé justo.','La nota de la base siempre es la misma.']},
-{id:'ciegas',t:'Afinar de oído',kind:'ear',why:'Suena una nota y la buscás solo con el oído: no vas a ver cuál es ni si estás alto o bajo, apenas si andás cerca o muy lejos. Cuando la encontrás, pasa a otra.',how:['Escuchá la nota entera antes de cantar. Si se te va, tocá «Repetir nota».','Deslizá la voz despacio hasta sentir que coincide y quedate ahí un segundo.','Vale cantarla en otra octava. «Cerca» es a un tono o menos. El tamaño del círculo sigue tu volumen, no la afinación.']}];
+{id:'ciegas',t:'Afinar de oído',kind:'ear',why:'Suena una nota y la buscás solo con el oído: no vas a ver cuál es ni si estás alto o bajo, apenas si andás cerca o muy lejos. Cuando la encontrás, te dice qué nota era y pasa a otra.',how:['Escuchá la nota entera antes de cantar. Si se te va, tocá «Repetir nota».','Deslizá la voz despacio hasta sentir que coincide y quedate ahí un segundo.','Vale cantarla en otra octava. «Cerca» es a un tono o menos. El tamaño del círculo sigue tu volumen, no la afinación.']}];
 const sc=(id,t,u,why)=>{const d=[...u,...u.slice(0,-1).reverse()];return{id,t,n:d.map((s,i)=>[s,i==d.length-1?2:1,'']),bpm:76,why,scale:1}};
 const SCALES=[
 sc('cinco','Cinco notas',[0,2,4,5,7],'El calentamiento clásico: las primeras cinco notas de la escala mayor, ida y vuelta.'),
@@ -325,7 +325,8 @@ function breath(){audio();const P=[['Inhalá',4],['Sostené',4],['Soltá',6]],cy
 // Nota misteriosa: la única pista es «Cerca» (hasta un tono de distancia) o «Muy lejos»
 async function ear(){if(!await mic())return;reset();mode='ear';let n=null,ok=0,held=0,wait=0,won=0,near=false;const got=[],skip=[];const B=$('ball');
  const ref=()=>{hush();tone(n,ctx.currentTime+.05,1.4);wait=now()+1.65;held=0;hist=[]};
- const next=()=>{const w=S.high-S.low>8?2:0,c=[];for(let m=S.low+w;m<=S.high-w;m++)if(n==null||((m-n)%12&&Math.abs(m-n)<=9))c.push(m);n=c[Math.floor(Math.random()*c.length)];won=0;B.className='';ref()};
+ const next=()=>{const R=S.high-S.low,w=Math.max(0,Math.min(Math.max(3,Math.round(R*.2)),Math.floor((R-5)/2))),c=[]; // w: semitonos que se evitan en cada punta del rango
+  for(let m=S.low+w;m<=S.high-w;m++)if(n==null||((m-n)%12&&Math.abs(m-n)<=9))c.push(m);n=c[Math.floor(Math.random()*c.length)];won=0;B.className='';ref()};
  $('brepeat').onclick=()=>{if(!won)ref()};$('bskip').onclick=()=>{if(!won){skip.push(n);next()}};
  // Al parar se revelan las notas
  const reveal=()=>{const row=(t,l)=>l.length?`<p><b>${t}</b></p><div class="chips">${l.map(x=>`<span>${x}</span>`).join('')}</div>`:'';
@@ -335,7 +336,7 @@ async function ear(){if(!await mic())return;reset();mode='ear';let n=null,ok=0,h
   if(won){if(now()>won)next();return}
   if(now()<wait){hist=[];B.textContent='Escuchá…';say('Escuchá la nota');return}
   const e=Math.abs(fold(cur.midi,n)-n);near=cur.on&&e<=(near?2.3:2);B.textContent=!cur.on?'?':near?'Cerca':'Muy lejos';say(`Buscala con la voz${ok?` · ${ok} lograda${ok>1?'s':''}`:''}`);
-  if(cur.on&&e<=.4){held+=dt;if(held>=.8){ok++;got.push([n,n+12*Math.round((cur.midi-n)/12)]);best(ok);$('skey').textContent=earBest();won=now()+1.3;hush();B.className='won';B.textContent='¡Esa era!';say('¡La encontraste! Va otra…')}}else held=0}};next();ui()}
+  if(cur.on&&e<=.4){held+=dt;if(held>=.8){ok++;got.push([n,n+12*Math.round((cur.midi-n)/12)]);best(ok);$('skey').textContent=earBest();won=now()+2;hush();B.className='won';const g=got[got.length-1];B.textContent=`¡Era ${nn(n)}!`;say(`¡La encontraste! Era ${nn(n)}${g[1]==n?'':`, la cantaste en ${nn(g[1])}`}. Va otra…`)}}else held=0}};next();ui()}
 const earBest=()=>S.best.ciegas?`Récord: ${S.best.ciegas} en una sesión`:'';
 async function hiss(){if(!await mic())return;const t0=now();let nz=[],th=0,st=0,q=0;act={frame(){const t=now();if(t-t0<1.2){say('Silencio un segundo, mido el ambiente…');if(t-t0>.3)nz.push(cur.rms);return}if(!th){nz.sort((a,b)=>a-b);th=Math.max(.006,(nz[nz.length>>1]||0)*2.5)}
  const on=cur.rms>th;if(!st){say('Ahora: sssssss');if(on)st=t,q=t;return}if(on)q=t;const d=q-st;$('ball').textContent=fmt(d)+' s';$('ball').style.transform=`scale(${1.1-Math.min(.6,d/40)})`;

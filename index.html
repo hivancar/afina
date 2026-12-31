@@ -121,7 +121,7 @@ footer{margin-top:40px;background:var(--red);color:#fff;padding-block:22px}foote
 </div><div id="info"></div></div>
 </div></section>
 </main>
-<footer><div class="wrap"><p>El audio se analiza en tu navegador: no se envía a ningún lado. Solo se graba si marcás «Grabarme», y la grabación se borra al volver a cantar con ritmo, cambiar de ejercicio o cerrar la página. Afiná no reemplaza a un profe de canto; si sentís dolor o ronquera, descansá la voz.</p></div></footer>
+<footer><div class="wrap"><p>El audio se analiza en tu navegador: no se envía a ningún lado. Solo se graba si marcás «Grabarme», y la grabación se borra al volver a cantar con ritmo, cambiar de ejercicio o cerrar la página. Afiná no reemplaza a un profe de canto; si sentís dolor o ronquera, descansá la voz.</p><p style="margin-top:8px;font-size:14px">Sonido de piano: <a style="color:inherit" href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano V3</a>, de Alexander Holm, <a style="color:inherit" href="https://creativecommons.org/licenses/by/3.0/deed.es">CC BY 3.0</a>. Muestras recortadas, convertidas a mono y normalizadas.</p></div></footer>
 
 <script>
 {
@@ -175,9 +175,17 @@ function hush(){if(bus){const b=bus;b.gain.setTargetAtTime(0,ctx.currentTime,.02
 function out(){if(!bus){bus=ctx.createGain();bus.gain.value=.8;bus.connect(ctx.destination);gd=ctx.createGain();gd.gain.value=gLevel();gd.connect(bus)}return bus}
 // Canal de la guía: se prende y apaga con la casilla, incluso en medio de un ejercicio
 let gd;const gLevel=()=>S.phones?S.gvol/100:0;const guideBus=()=>(out(),gd);
-function tone(m,at,dur,vol=.32,to,dest=out()){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.setPeriodicWave(wave);o.frequency.setValueAtTime(hz(m),at);if(to!=null)o.frequency.exponentialRampToValueAtTime(hz(to),at+dur);f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.025);g.gain.setTargetAtTime(vol*.65,at+.03,.25);g.gain.setTargetAtTime(0,at+Math.max(.05,dur-.06),.03);o.connect(f).connect(g).connect(dest);o.start(at);o.stop(at+dur+.2)}
+// Piano real: una muestra cada 3 semitonos (nota MIDI: desvío medido en centésimas, que se corrige al tocar)
+const TUNE={36:-.8,39:-2.9,42:-2.1,45:-.6,48:-3,51:-2.2,54:-1.2,57:1.4,60:-.1,63:1.4,66:-2.3,69:2,72:5.5,75:3.2,78:3.3,81:6.6,84:7.1},piano={};
+const pianoReady=(async()=>{try{const oc=new OfflineAudioContext(1,1,44100);await Promise.all(Object.keys(TUNE).map(async k=>{const q=await fetch(`piano/${k}.mp3`);if(!q.ok)return;const b=await oc.decodeAudioData(await q.arrayBuffer()),d=b.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<.02)i++;piano[k]={b,o:Math.max(0,i/b.sampleRate-.004)}}))}catch(e){}})();
+const pianoWait=()=>Promise.race([pianoReady,new Promise(f=>setTimeout(f,2500))]);
+function tone(m,at,dur,vol=.32,to,dest=out()){
+ const near=clamp(36+3*Math.round((m-36)/3),36,84),pn=to==null&&piano[near];
+ if(pn){const s=ctx.createBufferSource(),v=ctx.createGain();s.buffer=pn.b;s.playbackRate.value=2**((m-near)/12-TUNE[near]/1200);v.gain.setValueAtTime(vol*1.9,at);v.gain.setTargetAtTime(0,at+dur,.07);s.connect(v).connect(dest);s.start(at,pn.o);s.stop(at+dur+.6);return}
+ // Sintetizador: para los glissandos (el piano no puede deslizar) y si las muestras no cargaron
+ const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.setPeriodicWave(wave);o.frequency.setValueAtTime(hz(m),at);if(to!=null)o.frequency.exponentialRampToValueAtTime(hz(to),at+dur);f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.025);g.gain.setTargetAtTime(vol*.65,at+.03,.25);g.gain.setTargetAtTime(0,at+Math.max(.05,dur-.06),.03);o.connect(f).connect(g).connect(dest);o.start(at);o.stop(at+dur+.2)}
 function click(at,hi){const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=hi?2400:1800;g.gain.setValueAtTime(.1,at);g.gain.exponentialRampToValueAtTime(.001,at+.035);o.connect(g).connect(out());o.start(at);o.stop(at+.05)}
-async function mic(){audio();if(micOn)return true;
+async function mic(){audio();await pianoWait();if(micOn)return true;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   an=ctx.createAnalyser();an.fftSize=ctx.sampleRate>50000?8192:4096;buf=new Float32Array(an.fftSize);ctx.createMediaStreamSource(stream).connect(an);micOn=true;
   stream.getTracks()[0].onended=()=>{micOn=false;stopAct();say('El micrófono se desconectó. Volvé a empezar.')};return true}
@@ -301,7 +309,7 @@ function finish(){const ns=notes,sc=Math.round(100*ns.reduce((a,n)=>a+(n.s||0)*n
 
 // Nota por nota: avanza sólo mientras la voz está afinada
 async function step(){if(!await mic())return;reset();mode='step';let i=-1,wait=0,held=0,sum=0,c=0,k=0,tries=0,need=1;
- const ref=()=>{hush();const n=notes[i],d=Math.min(1.1,Math.max(.6,n.d*.5));tone(n.m,ctx.currentTime+.05,d);tone(n.m,ctx.currentTime+d+.3,25,.34,null,guideBus());wait=now()+d+.3;tries=now()+d+7;hist=[];say(`Escuchá: ${nn(n.m)}`)};
+ const ref=()=>{hush();const n=notes[i],d=Math.min(1.1,Math.max(.6,n.d*.5));tone(n.m,ctx.currentTime+.05,d);for(let k=0;k<10;k++)tone(n.m,ctx.currentTime+d+.3+k*2.5,2.45,.34,null,guideBus());wait=now()+d+.3;tries=now()+d+7;hist=[];say(`Escuchá: ${nn(n.m)}`)};
  const next=()=>{if(++i>=notes.length)return finish();held=sum=c=k=0;pos=notes[i].t;need=clamp(notes[i].d*.45,.45,2);act.t=notes[i].m;ref()};
  const close=()=>{const n=notes[i];n.r=k>0;n.s=k?sum/k:0;n.c=k?c/k:null;next()};
  $('brepeat').onclick=ref;$('bskip').onclick=()=>{notes[i].r=false;notes[i].s=0;notes[i].c=null;next()};
@@ -311,7 +319,7 @@ async function step(){if(!await mic())return;reset();mode='step';let i=-1,wait=0
  next();ui()}
 
 // Con ritmo (o sólo escuchar)
-async function timed(sing){if(sing){if(!await mic())return}else audio();reset();if(sing)dropTake();mode=sing?'time':'listen';const b=beat(),lead=sing?4:1,T0=ctx.currentTime+.25+lead*b;
+async function timed(sing){if(sing){if(!await mic())return}else{audio();await pianoWait()}if(act)return;reset();if(sing)dropTake();mode=sing?'time':'listen';const b=beat(),lead=sing?4:1,T0=ctx.currentTime+.25+lead*b;
  if(sing){tone(notes[0].m,T0-4*b,b*1.6);for(let i=0;i<4;i++)click(T0-(4-i)*b,!i);for(let i=0;i<total;i++)click(T0+i*b)}
  for(const n of notes)tone(n.m,T0+n.t*b,n.d*b*.96,.32,n.to,sing?guideBus():out());
  for(const n of notes){n.sum=0;n.k=0;n.cs=0;n.f=0}

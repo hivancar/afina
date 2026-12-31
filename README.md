@@ -4,12 +4,12 @@ Webapp para aprender a cantar: mide tu rango vocal, enseña lo básico, practica
 
 Usala en https://hivancar.github.io/afina/
 
-Es un solo archivo, `index.html`, sin instalación, servidor ni dependencias (solo carga las tipografías de Google Fonts).
+Son un archivo, `index.html`, y la carpeta `piano/` con los sonidos. Sin instalación ni dependencias (solo carga las tipografías de Google Fonts).
 
 ## Publicarla gratis en GitHub Pages
 
 1. En GitHub creá un repositorio nuevo **público**, por ejemplo `afina`.
-2. Tocá **Add file → Upload files**, subí `index.html` y `README.md` y confirmá con **Commit changes**.
+2. Tocá **Add file → Upload files**, subí `index.html`, `README.md` y la carpeta `piano` y confirmá con **Commit changes**.
 3. Entrá a **Settings → Pages**. En *Source* elegí **Deploy from a branch**, rama `main`, carpeta `/ (root)`, y guardá.
 4. En unos minutos queda en `https://hivancar.github.io/afina/`.
 
@@ -18,6 +18,7 @@ El micrófono solo funciona con HTTPS (GitHub Pages ya lo da) o en `localhost`. 
 ## Cómo está hecha
 
 - **Afinación:** algoritmo YIN sobre el audio del micrófono (Web Audio API). Verde es hasta 25 centésimas de semitono de desvío.
+- **Piano:** muestras de [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3), de Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recortadas, en mono y normalizadas. La app corrige la afinación de cada una. «La sirena» usa un sintetizador, porque un piano no puede deslizar entre notas.
 - **Octavas:** en los ejercicios vale cantar la misma nota en otra octava. En el test de rango no.
 - **Progreso:** se guarda en el navegador (`localStorage`). El audio no se envía a ningún lado.
 - **Grabación:** opcional, en «Cantar con ritmo». Queda en la memoria de la página y se borra al volver a cantar con ritmo, cambiar de ejercicio o cerrarla.

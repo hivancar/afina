@@ -83,7 +83,7 @@ nav a[aria-current]{background:var(--btn);color:var(--btnink)}
 #roll{display:block;width:100%;height:clamp(230px,40vh,340px);margin:10px 0}
 #status{min-height:1.6em;font-weight:600;margin:0;max-width:none}
 #breath{height:clamp(230px,40vh,340px);display:grid;place-items:center;margin:10px 0}
-#ball{width:200px;height:200px;border-radius:50%;background:#e8344a;display:grid;place-items:center;text-align:center;font:600 18px/1.2 Unbounded,sans-serif;color:#fff}#ball.won{background:#2fe0b5;color:#1b1030}
+#ball{width:200px;height:200px;border-radius:50%;background:#e8344a;display:grid;place-items:center;text-align:center;font:600 18px/1.2 Unbounded,sans-serif;color:#fff}#ball[role=button]{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}#ball.won{background:#2fe0b5;color:#1b1030}
 .dial{margin-top:6px}.dial .big{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .dial strong{font:800 26px Unbounded,sans-serif}.dial .track{position:relative;height:26px;border-radius:13px;margin:8px 0 2px;background:linear-gradient(90deg,var(--low) 0 37.5%,var(--ok) 37.5% 62.5%,var(--high) 62.5%)}
 .dial .track i{position:absolute;top:-5px;bottom:-5px;width:8px;margin-left:-4px;border-radius:4px;background:#fff;border:2px solid #1b1030;left:50%;opacity:0}
@@ -146,7 +146,7 @@ const BASICS=[
 {id:'vocales',t:'Las cinco vocales',n:[[0,2,'ma'],[0,2,'me'],[0,2,'mi'],[0,2,'mo'],[0,2,'mu']],why:'Cambiar de vocal suele mover la afinación. Cantá las cinco en la misma nota, sin que el trazo suba ni baje.',how:['La lengua descansa atrás de los dientes de abajo.','La mandíbula se mueve lo mínimo necesario.','Prestá atención a la «i» y la «u»: son las que más se escapan.']},
 {id:'sirena',t:'La sirena',timed:1,n:[[0,4,'uuu',7],[7,4,'uuu',0],[null,2],[0,4,'uuu',9],[9,4,'uuu',0]],why:'Deslizá la voz de grave a agudo y de vuelta, sin escalones. Une los registros de pecho y de cabeza.',how:['Liviana, como una ambulancia lejana.','Al subir, más fina y no más fuerte.','Si se quiebra en el medio es normal: bajá el volumen.']},
 {id:'saltos',t:'Saltos',n:[[0,1,'na'],[4,2,'na'],[0,1,'na'],[5,2,'na'],[0,1,'na'],[7,2,'na'],[0,2,'na']],why:'Vas de una nota a otra sin pasar por el medio: tercera, cuarta y quinta. Aparecen en casi todas las canciones.',how:['Pensá la nota de llegada antes de moverte.','No la busques desde abajo: caé justo.','La nota de la base siempre es la misma.']},
-{id:'ciegas',t:'Afinar de oído',kind:'ear',why:'Suena una nota y la buscás solo con el oído: no vas a ver cuál es ni si estás alto o bajo, apenas si andás cerca o muy lejos. Cuando la encontrás, te dice qué nota era y pasa a otra.',how:['Escuchá la nota entera antes de cantar. Si se te va, tocá «Repetir nota».','Deslizá la voz despacio hasta sentir que coincide y quedate ahí un segundo.','Vale cantarla en otra octava. «Cerca» es a un tono o menos. El tamaño del círculo sigue tu volumen, no la afinación.']}];
+{id:'ciegas',t:'Afinar de oído',kind:'ear',why:'Suena una nota y la buscás solo con el oído: no vas a ver cuál es ni si estás alto o bajo, apenas si andás cerca o muy lejos. Cuando la encontrás, te dice qué nota era y pasa a otra.',how:['Escuchá la nota entera antes de cantar. Si se te va, tocá el círculo o «Repetir nota».','Deslizá la voz despacio hasta sentir que coincide y quedate ahí un segundo.','Vale cantarla en otra octava. «Cerca» es a un tono o menos. El tamaño del círculo sigue tu volumen, no la afinación.']}];
 const sc=(id,t,u,why)=>{const d=[...u,...u.slice(0,-1).reverse()];return{id,t,n:d.map((s,i)=>[s,i==d.length-1?2:1,'']),bpm:76,why,scale:1}};
 const SCALES=[
 sc('cinco','Cinco notas',[0,2,4,5,7],'El calentamiento clásico: las primeras cinco notas de la escala mayor, ida y vuelta.'),
@@ -335,11 +335,14 @@ async function ear(){if(!await mic())return;reset();mode='ear';let n=null,ok=0,h
  const ref=()=>{hush();tone(n,ctx.currentTime+.05,1.4);wait=now()+1.65;held=0;hist=[]};
  const next=()=>{const R=S.high-S.low,w=Math.max(0,Math.min(Math.max(3,Math.round(R*.2)),Math.floor((R-5)/2))),c=[]; // w: semitonos que se evitan en cada punta del rango
   for(let m=S.low+w;m<=S.high-w;m++)if(n==null||((m-n)%12&&Math.abs(m-n)<=9))c.push(m);n=c[Math.floor(Math.random()*c.length)];won=0;B.className='';ref()};
- $('brepeat').onclick=()=>{if(!won)ref()};$('bskip').onclick=()=>{if(!won){skip.push(n);next()}};
+ const again=()=>{if(!won)ref()};$('brepeat').onclick=again;
+ // El círculo también es un botón: repite la nota
+ B.onclick=again;B.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();again()}};B.tabIndex=0;B.setAttribute('role','button');B.setAttribute('aria-label','Repetir nota');
+ $('bskip').onclick=()=>{if(!won){skip.push(n);next()}};
  // Al parar se revelan las notas
  const reveal=()=>{const row=(t,l)=>l.length?`<p><b>${t}</b></p><div class="chips">${l.map(x=>`<span>${x}</span>`).join('')}</div>`:'';
   $('result').innerHTML=(got.length?row('Las notas que cantaste, en orden',got.map(([a,b])=>nn(a)+(a==b?'':` <small>(la cantaste en ${nn(b)})</small>`))):'<p><b>Esta vez no llegaste a encontrar ninguna.</b></p>')+row('Las que salteaste',skip.map(nn))+(won?'':row('La que estaba sonando',[nn(n)]));$('result').hidden=false};
- act={back(){won?next():ref()},end(){mode='';reveal();say('Cuando quieras, de nuevo.');B.className='';B.style.transform='scale(.7)';B.textContent=ok?`${ok} lograda${ok>1?'s':''}`:'¿Qué nota será?'},frame(dt){
+ act={back(){won?next():ref()},end(){mode='';B.onclick=B.onkeydown=null;for(const a of['tabindex','role','aria-label'])B.removeAttribute(a);reveal();say('Cuando quieras, de nuevo.');B.className='';B.style.transform='scale(.7)';B.textContent=ok?`${ok} lograda${ok>1?'s':''}`:'¿Qué nota será?'},frame(dt){
   B.style.transform=`scale(${.7+Math.min(.35,cur.rms*3)})`;
   if(won){if(now()>won)next();return}
   if(now()<wait){hist=[];B.textContent='Escuchá…';say('Escuchá la nota');return}
